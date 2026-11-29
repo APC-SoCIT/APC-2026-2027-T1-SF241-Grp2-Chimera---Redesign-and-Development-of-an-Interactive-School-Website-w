@@ -58,6 +58,10 @@ class Store:
                     created TEXT NOT NULL, reviewer TEXT, published TEXT);
                 CREATE UNIQUE INDEX IF NOT EXISTS one_published ON runs(workspace) WHERE status='published';
             ''')
+            columns = {r['name'] for r in db.execute('PRAGMA table_info(runs)')}
+            for name in ['generated_by', 'published_by', 'school_term_id']:
+                if name not in columns:
+                    db.execute(f'ALTER TABLE runs ADD COLUMN {name} TEXT')
 
     @contextmanager
     def connect(self):
@@ -75,6 +79,9 @@ class Store:
                          school_year=json.loads(r['data'])['school_year'], period=json.loads(r['data'])['period'])
                     for r in db.execute('SELECT * FROM workspaces ORDER BY updated DESC')]
 
+    def lock(self, db):
+        db.execute('BEGIN IMMEDIATE')
+
     def get_workspace(self, key):
         with self.connect() as db:
             row = db.execute('SELECT * FROM workspaces WHERE id=?', (key,)).fetchone()
@@ -82,7 +89,7 @@ class Store:
             raise ValueError('Saved period not found.')
         return dict(id=row['id'], revision=row['revision'], data=json.loads(row['data']))
 
-    def save(self, data, revision):
+    def save(self, data, revision, *, connection=None):
         error = shape_error(data)
         if error:
             raise ValueError(error)
@@ -91,15 +98,20 @@ class Store:
             require_valid_workbook_rows(validate(data)[0])
         serialized = encoded(data)
         new_revision = uuid.uuid4().hex
+        if connection is not None:
+            return self._save(connection, key, serialized, new_revision, revision)
         with self.connect() as db:
-            db.execute('BEGIN IMMEDIATE')
-            row = db.execute('SELECT revision FROM workspaces WHERE id=?', (key,)).fetchone()
-            if row and row['revision'] != revision:
-                raise Conflict('This period was changed elsewhere. Download your working copy, then reopen the saved period before saving again.')
-            db.execute('INSERT OR REPLACE INTO workspaces VALUES (?,?,?,?)', (key, serialized, new_revision, now()))
+            return self._save(db, key, serialized, new_revision, revision)
+
+    def _save(self, db, key, serialized, new_revision, revision):
+        self.lock(db)
+        row = db.execute('SELECT revision FROM workspaces WHERE id=?', (key,)).fetchone()
+        if row and row['revision'] != revision:
+            raise Conflict('This period was changed elsewhere. Download your working copy, then reopen the saved period before saving again.')
+        db.execute('INSERT INTO workspaces VALUES (?,?,?,?) ON CONFLICT(id) DO UPDATE SET data=excluded.data, revision=excluded.revision, updated=excluded.updated', (key, serialized, new_revision, now()))
         return dict(id=key, revision=new_revision)
 
-    def generate(self, key, revision, time_limit):
+    def generate(self, key, revision, time_limit, actor=None):
         current = self.get_workspace(key)
         if current['revision'] != revision:
             raise Conflict('Inputs changed. Reopen the saved period and generate again.')
@@ -108,8 +120,8 @@ class Store:
         run_id = uuid.uuid4().hex
         state = 'draft' if result.get('verified') else 'failed'
         with self.connect() as db:
-            db.execute('INSERT INTO runs (id,workspace,input_hash,snapshot,result,status,created) VALUES (?,?,?,?,?,?,?)',
-                       (run_id, key, fingerprint(data), encoded(data), encoded(result), state, now()))
+            db.execute('INSERT INTO runs (id,workspace,input_hash,snapshot,result,status,created,generated_by) VALUES (?,?,?,?,?,?,?,?)',
+                       (run_id, key, fingerprint(data), encoded(data), encoded(result), state, now(), actor))
         return self.run(run_id)
 
     def save_load(self, data, revision, values, editing_id=None, add_requirement=False):
@@ -140,14 +152,15 @@ class Store:
         snapshot = json.loads(row['snapshot'])
         return dict(id=row['id'], workspace=row['workspace'], status=row['status'],
                     created=row['created'], reviewer=row['reviewer'], published=row['published'],
+                    generated_by=row['generated_by'], published_by=row['published_by'],
                     snapshot=snapshot, result=json.loads(row['result']),
                     policy_errors=[v['message'] for v in school_cutoff_violations(snapshot, minute)])
 
-    def publish(self, run_id, reviewer):
+    def publish(self, run_id, reviewer, actor=None, role=None):
         if not isinstance(reviewer, str) or not reviewer.strip():
             raise ValueError('Enter the coordinator/reviewer name for the local review record.')
         with self.connect() as db:
-            db.execute('BEGIN IMMEDIATE')
+            self.lock(db)
             row = db.execute('SELECT * FROM runs WHERE id=?', (run_id,)).fetchone()
             if not row or row['status'] != 'draft':
                 raise ValueError('Only a verified draft can be published.')
@@ -166,9 +179,16 @@ class Store:
                             require_workload_approval=True)
             if errors:
                 raise ValueError('The saved draft failed independent verification. ' + errors[0])
+            term_id = self.check_publication(db, data, actor, role, row['generated_by'])
             db.execute("UPDATE runs SET status='superseded' WHERE workspace=? AND status='published'", (row['workspace'],))
-            db.execute("UPDATE runs SET status='published',reviewer=?,published=? WHERE id=?", (reviewer.strip(), now(), run_id))
+            db.execute("UPDATE runs SET status='published',reviewer=?,published=?,published_by=?,school_term_id=? WHERE id=?", (reviewer.strip(), now(), actor, term_id, run_id))
         return self.run(run_id)
+
+    def check_publication(self, db, data, actor, role, generation_actor):
+        return None
+
+    def catalog(self):
+        return {"hosted": False, "can_publish": True, "terms": [], "teachers": [], "accounts": []}
 
     def published(self, key):
         with self.connect() as db:
@@ -177,7 +197,7 @@ class Store:
         return run if run and not run['policy_errors'] else None
 
 
-def make_server(store, port=8765, gateway_secret=None):
+def make_handler(store, gateway_secret=None, hosted=False):
     class Handler(BaseHTTPRequestHandler):
         server_version = 'SNCSLocal/1'
 
@@ -185,15 +205,24 @@ def make_server(store, port=8765, gateway_secret=None):
             pass  # Do not log teacher data or query strings.
 
         def trusted(self, mutation=False):
+            if hosted and not gateway_secret:
+                raise PermissionError('Scheduling gateway is not configured.')
             if gateway_secret and not hmac.compare_digest(self.headers.get('X-SNCS-Gateway', ''), gateway_secret):
                 raise PermissionError('Open scheduling through the Academic Coordinator staff portal.')
-            expected = {f'127.0.0.1:{self.server.server_port}', f'localhost:{self.server.server_port}'}
             host = self.headers.get('Host', '')
             origin = self.headers.get('Origin')
-            if host not in expected or (origin and origin != 'http://' + host):
-                raise PermissionError('Open this workbench using its localhost URL.')
+            if not hosted:
+                expected = {f'127.0.0.1:{self.server.server_port}', f'localhost:{self.server.server_port}'}
+                if host not in expected or (origin and origin != 'http://' + host):
+                    raise PermissionError('Open this workbench using its localhost URL.')
             if mutation and self.headers.get('X-SNCS-Local') != '1':
                 raise PermissionError('Use the local workbench to change scheduling data.')
+
+        def actor(self):
+            try:
+                return str(uuid.UUID(self.headers.get('X-SNCS-Actor', '')))
+            except ValueError:
+                raise PermissionError('A verified staff account is required for this action.')
 
         def respond(self, value, status=200, content_type='application/json; charset=utf-8', filename=None):
             payload = encoded(value).encode('utf-8') if content_type.startswith('application/json') else value
@@ -238,7 +267,9 @@ def make_server(store, port=8765, gateway_secret=None):
                 mime = 'text/html' if name.endswith('.html') else 'text/javascript' if name.endswith('.js') else 'text/css'
                 self.respond((ROOT / 'web' / name).read_bytes(), content_type=mime + '; charset=utf-8')
             elif url.path == '/api/health':
-                self.respond({'status': 'ready', 'service': 'scheduler'})
+                self.respond({'status': 'ready', 'service': 'scheduler', **(store.health() if hosted else {})})
+            elif url.path == '/api/catalog':
+                self.respond(store.catalog())
             elif url.path == '/api/workspaces':
                 self.respond(store.workspaces())
             elif url.path == '/api/workspace':
@@ -263,11 +294,13 @@ def make_server(store, port=8765, gateway_secret=None):
                     stream = io.StringIO(newline='')
                     writer = csv.writer(stream)
                     fields = ['load', 'teacher', 'subject', 'section', 'strand', 'day', 'start', 'end']
+                    if run['snapshot'].get('rooms_enabled'):
+                        fields += ['room', 'is_fixed']
                     writer.writerow(fields)
                     for entry in run['result']['entries']:
                         values = []
                         for field in fields:
-                            value = str(entry[field])
+                            value = str(entry.get(field, ''))
                             if field in ['start', 'end']:
                                 value = f'{entry[field] // 60:02}:{entry[field] % 60:02}'
                             if value.lstrip().startswith(('=', '+', '-', '@')):
@@ -310,14 +343,22 @@ def make_server(store, port=8765, gateway_secret=None):
             elif path == '/api/validate':
                 self.respond(validate(payload['data'])[0])
             elif path == '/api/generate':
-                self.respond(store.generate(payload['id'], payload['revision'], payload.get('seconds', 10)))
+                seconds = integer(payload.get('seconds', 10), 1, 240 if hosted else 300)
+                self.respond(store.generate(payload['id'], payload['revision'], seconds, self.actor() if hosted else None))
             elif path == '/api/publish':
-                self.respond(store.publish(payload['id'], payload.get('reviewer', '')))
+                self.respond(store.publish(payload['id'], payload.get('reviewer', ''),
+                                           self.actor() if hosted else None, self.headers.get('X-SNCS-Role')))
+            elif path == '/api/school-links' and hosted:
+                self.respond(store.school_links(payload['data'], payload.get('revision'), payload.get('links', {})))
             else:
                 self.respond({'error': 'API route not found.'}, 404)
 
-    # This deliberately cannot be exposed to the network via a --host flag.
-    return ThreadingHTTPServer(('127.0.0.1', port), Handler)
+    return Handler
+
+
+def make_server(store, port=8765, gateway_secret=None):
+    # Standalone preview stays loopback-only. Hosted requests require the gateway.
+    return ThreadingHTTPServer(('127.0.0.1', port), make_handler(store, gateway_secret))
 
 
 def main():

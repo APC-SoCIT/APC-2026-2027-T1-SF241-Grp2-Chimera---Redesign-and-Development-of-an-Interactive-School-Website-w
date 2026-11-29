@@ -86,6 +86,8 @@
       const withAdviser = d.sections.filter((s) => String(s.advisers ?? s.adviser ?? '').trim()).length;
       return `${withAdviser} / ${d.sections.length}`;
     }],
+    ['rooms', 'Rooms & laboratories', 'Home classrooms and shared labs', 'layers', (d) => (d.rooms || []).length],
+    ['fixed_meetings', 'Fixed meetings', 'Reserved lab and class times', 'clock', (d) => (d.fixed_meetings || []).length],
     ['unavailable', 'Teacher commitments', 'Times already occupied', 'clock', (d) => (d.unavailable || []).length],
   ];
   let glanceSection = '';
