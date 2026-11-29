@@ -43,7 +43,7 @@
         </div>
         <div class="metrics" id="metrics"></div>
         <div class="section-head"><div><h2>School records & rules</h2><p>Keep these up to date before generating a schedule.</p></div></div>
-        <div class="record-grid"><button data-table="teachers">Teachers <span>Names and workload limits →</span></button><button data-table="subjects">Subjects <span>Grades, subjects and strands →</span></button><button data-table="sections">Sections <span>Class names and grades →</span></button><button data-table="requirements">Curriculum <span>Required meetings per section →</span></button><button data-view="advisers">Class advisers <span>Adviser assignments & supervision →</span></button><button data-table="unavailable">Teacher commitments <span>Times already occupied →</span></button></div>
+        <div class="record-grid"><button data-table="teachers">Teachers <span>Names and workload limits →</span></button><button data-table="subjects">Subjects <span>Grades, subjects and strands →</span></button><button data-table="sections">Sections <span>Class names and grades →</span></button><button data-table="requirements">Curriculum <span>Required meetings per section →</span></button><button data-view="advisers">Class advisers <span>Adviser assignments & supervision →</span></button><button data-table="rooms">Rooms & laboratories <span>Available classrooms and labs →</span></button><button data-table="fixed_meetings">Fixed meetings <span>Keep a lab or class at a fixed time →</span></button><button data-table="unavailable">Teacher commitments <span>Times already occupied →</span></button></div>
         <div id="source-detail" class="card source-card" hidden></div>
         <details class="demo-help"><summary>Try an example first</summary><p>The example uses fictional teachers and times. It stays separate from school data.</p><button id="demo" class="subtle">Load demo</button></details>
       </section>
@@ -73,7 +73,7 @@
         <div class="section-head"><div><h2 id="input-heading">Enter teacher loads manually</h2><p id="input-intro">Choose a teacher and subject, then enter the weekly meetings.</p></div><button class="subtle" data-view="load-method">← Choose another input method</button></div><div class="record-shortcuts"><button class="secondary" id="enable-auto">Let scheduler assign unassigned sections</button><button class="subtle" data-table="teachers">Manage teachers</button><button class="subtle" data-table="subjects">Manage subjects</button><button class="subtle" data-table="sections">Manage sections</button><button class="subtle" data-table="requirements">Curriculum requirements</button></div>
 
 
-        <div class="card editor">
+        <div id="school-link-editor" class="card" hidden></div><div class="card editor">
           <div id="table-tabs" class="tabs" aria-label="Input tables" hidden></div>
           <section id="load-entry" class="load-entry" aria-labelledby="load-form-title">
             <div class="load-entry-heading"><div><p class="eyebrow">MANUAL ENTRY</p><h3 id="load-form-title">Add a teaching load</h3><p>Enter the meetings required for each section. The scheduler chooses days and times; it can also choose the section.</p></div><span class="pill" id="load-edit-badge">NEW ASSIGNMENT</span></div>
@@ -102,7 +102,7 @@
         </div>
         <div class="next-row"><p>Changes need another readiness check before a new timetable can be generated.</p><button class="primary" data-check>Check readiness →</button></div>
       </section>
-      <section id="checks" class="view" hidden>
+      <section id="checks" class="view" hidden><div class="information-card"><label><input type="checkbox" id="rooms-enabled"> Include room and laboratory checks</label><p>Set each section’s home classroom and each subject’s room type. Fixed meetings reserve their room, teacher and section at the entered time.</p><button data-table="rooms" class="secondary">Manage rooms & laboratories</button><button data-table="fixed_meetings" class="secondary">Set fixed meetings</button></div>
         <div class="card confirmation"><label><input id="spread-lessons" type="checkbox"><span><strong>Spread each subject across the week</strong><small>Prefer fewer repeated meetings of the same class on one day. Required hours, availability and school times stay mandatory.</small></span></label></div>
         <div class="section-head"><div><h2>Check inputs & generate schedules</h2><p>Run the checks below. We will tell you what needs attention before generating.</p></div><button class="primary" data-check>Run checks</button></div>
         <div id="report" class="card report"><p>Run readiness checks to inspect the current working copy.</p></div>

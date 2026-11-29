@@ -15,3 +15,9 @@ CREATE INDEX IF NOT EXISTS runs_by_workspace ON sncs_scheduler.runs(workspace, c
 ALTER TABLE sncs_scheduler.workspaces ENABLE ROW LEVEL SECURITY;
 ALTER TABLE sncs_scheduler.runs ENABLE ROW LEVEL SECURITY;
 REVOKE ALL ON ALL TABLES IN SCHEMA sncs_scheduler FROM PUBLIC, anon, authenticated;
+
+ALTER TABLE sncs_scheduler.runs ADD COLUMN IF NOT EXISTS generated_by TEXT;
+ALTER TABLE sncs_scheduler.runs ADD COLUMN IF NOT EXISTS published_by TEXT;
+ALTER TABLE sncs_scheduler.runs ADD COLUMN IF NOT EXISTS school_term_id SMALLINT REFERENCES public.terms(id);
+
+CREATE UNIQUE INDEX IF NOT EXISTS scheduler_one_published_school_term ON sncs_scheduler.runs(school_term_id) WHERE status='published' AND school_term_id IS NOT NULL;

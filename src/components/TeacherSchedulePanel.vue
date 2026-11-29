@@ -24,7 +24,7 @@ const todayNumber = (() => {
 })();
 
 const days = computed(() => {
-  const groups = groupByDay(schedule.value?.entries ?? []);
+  const groups = groupByDay([...(schedule.value?.entries ?? []), ...(schedule.value?.activities ?? [])].sort((a,b) => a.start_time.localeCompare(b.start_time)));
   return dayFilter.value === "week" ? groups : groups.filter((group) => group.day === dayFilter.value);
 });
 const totalHours = computed(() => Math.round((weeklyMinutes(schedule.value?.entries ?? []) / 60) * 10) / 10);
@@ -69,7 +69,7 @@ onMounted(load);
       <p><strong>Your account is not linked to a teacher record yet.</strong></p>
       <p class="muted">Ask the Academic Coordinator or Admin to link your login to your teacher code.</p>
     </div>
-    <div v-else-if="schedule && (!schedule.run || !schedule.entries.length)" class="state" role="status">
+    <div v-else-if="schedule && (!schedule.run || (!schedule.entries.length && !schedule.activities?.length))" class="state" role="status">
       <p><strong>No active classes found.</strong></p>
       <p class="muted">Your classes appear here once the Academic Coordinator publishes the schedule.</p>
     </div>
@@ -77,7 +77,7 @@ onMounted(load);
     <template v-else-if="schedule">
       <div class="toolbar">
         <p class="summary">
-          <strong>{{ schedule.entries.length }}</strong> classes a week · <strong>{{ totalHours }}</strong> teaching hours
+          <strong>{{ schedule.entries.length }}</strong> classes a week · <strong>{{ totalHours }}</strong> teaching hours<template v-if="schedule.activities?.length"> · {{ schedule.activities.length }} adviser duties</template>
         </p>
         <label class="field">
           Show

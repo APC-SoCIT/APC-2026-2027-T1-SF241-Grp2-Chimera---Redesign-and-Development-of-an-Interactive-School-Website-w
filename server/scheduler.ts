@@ -4,8 +4,8 @@ import { resolve } from 'node:path';
 import { createClient } from '@supabase/supabase-js';
 
 const assets = new Set(['index.html','app.js','portal.js','portal-ui.js','portal.css','style.css','timetable.js','timetable.css','workspace.js','workspace.css']);
-const reads = new Set(['/api/workspaces','/api/workspace','/api/demo','/api/empty','/api/coordinator-times','/api/runs','/api/run','/api/published','/api/export','/api/health']);
-const writes = new Set(['/api/import','/api/save','/api/manual-load','/api/validate','/api/generate','/api/publish']);
+const reads = new Set(['/api/catalog','/api/workspaces','/api/workspace','/api/demo','/api/empty','/api/coordinator-times','/api/runs','/api/run','/api/published','/api/export','/api/health']);
+const writes = new Set(['/api/school-links','/api/import','/api/save','/api/manual-load','/api/validate','/api/generate','/api/publish']);
 export function schedulerConfigured(env: NodeJS.ProcessEnv) {
   return Boolean(env.SCHEDULER_URL && (env.SCHEDULER_INTERNAL_SECRET?.length ?? 0) >= 32 &&
     (env.SUPABASE_URL || env.VITE_SUPABASE_URL) && (env.SUPABASE_PUBLISHABLE_KEY || env.VITE_SUPABASE_PUBLISHABLE_KEY));
@@ -49,6 +49,8 @@ export function createSchedulerApi(env = process.env, makeClient = createClient,
     if (req.method !== 'GET' && req.get('origin') && req.get('origin') !== allowedOrigin) {
       res.status(403).json({error:'Scheduling changes must come from the school website.'}); return;
     }
+    res.locals.schedulerActor = user.id;
+    res.locals.schedulerRole = role.data;
     next();
   }, express.raw({type:()=>true,limit:'5mb'}), async (req,res) => {
     const path = req.query.path;
@@ -59,7 +61,7 @@ export function createSchedulerApi(env = process.env, makeClient = createClient,
         target.origin!==base.origin || !(req.method==='GET'?reads:req.method==='POST'?writes:new Set()).has(target.pathname)) {
       res.status(404).json({error:'Scheduling action not found.'}); return;
     }
-    const headers: Record<string,string> = {'X-SNCS-Gateway':env.SCHEDULER_INTERNAL_SECRET!,'X-SNCS-Local':'1'};
+    const headers: Record<string,string> = {'X-SNCS-Gateway':env.SCHEDULER_INTERNAL_SECRET!,'X-SNCS-Local':'1','X-SNCS-Actor':res.locals.schedulerActor,'X-SNCS-Role':res.locals.schedulerRole};
     if (req.method==='POST') {
       const content = req.get('content-type') || '';
       if (!content.startsWith('application/json') && !content.startsWith('application/vnd.openxmlformats-officedocument.spreadsheetml.sheet')) {

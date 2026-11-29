@@ -4,11 +4,13 @@ import sys
 from contextlib import contextmanager
 from pathlib import Path
 from urllib.parse import urlparse, parse_qsl, urlencode, urlunparse
+from copy import deepcopy
 
 import psycopg
 from psycopg.rows import dict_row
 
 from app import Store
+from domain import integer, shape_error
 
 SUPABASE_CA = Path(__file__).parent / 'certs' / 'supabase-root-2021.crt'
 
@@ -83,5 +85,73 @@ class PostgresStore(Store):
     def health(self):
         with self.connect() as db:
             db.execute('SELECT id FROM workspaces LIMIT 0')
-            db.execute('SELECT id FROM runs LIMIT 0')
+            db.execute('SELECT id,generated_by,published_by,school_term_id FROM runs LIMIT 0')
         return {'storage': 'supabase', 'project': self.env['SCHEDULER_PROJECT_REF']}
+
+    def catalog(self):
+        with self.connect() as db:
+            terms = db.execute('SELECT id,school_year,name FROM public.terms ORDER BY school_year DESC,name').fetchall()
+            teachers = db.execute('SELECT id,teacher_code,full_name,user_id FROM public.teachers ORDER BY full_name').fetchall()
+            accounts = db.execute("SELECT id,full_name FROM public.users WHERE role='teacher' AND account_status='active' ORDER BY full_name").fetchall()
+        return dict(hosted=True, can_publish=self.env.get('SCHEDULER_PUBLISHER_ROLE') == 'academic_coordinator',
+                    terms=terms, teachers=teachers, accounts=accounts)
+
+    def school_links(self, data, revision, links):
+        """Explicit account choices and the working copy commit together."""
+        if shape_error(data) or not isinstance(links, dict):
+            raise ValueError('Provide valid scheduling inputs and teacher account choices.')
+        if data.get('demo') or data.get('trial'):
+            raise ValueError('Demo and provisional trial periods cannot be linked to school accounts.')
+        candidate = deepcopy(data)
+        with self.connect() as db:
+            self.lock(db)
+            term = db.execute('INSERT INTO public.terms(school_year,name) VALUES (?,?) ON CONFLICT(school_year,name) DO UPDATE SET name=excluded.name RETURNING id',
+                              (candidate['school_year'].strip(), candidate['period'].strip())).fetchone()
+            candidate['school_term_id'] = term['id']
+            for teacher in candidate['teachers']:
+                if any(not isinstance(teacher.get(k), str) or not teacher[k].strip() for k in ['id', 'name']):
+                    raise ValueError('Enter a teacher code and name before linking an account.')
+                choice = links.get(teacher['id'])
+                if choice in ['', None]:
+                    teacher.pop('public_teacher_id', None)
+                    continue
+                account = integer(choice, 1, 9223372036854775807)
+                if not db.execute("SELECT id FROM public.users WHERE id=? AND role='teacher' AND account_status='active'", (account,)).fetchone():
+                    raise ValueError('Choose an active Teacher account from the school list.')
+                existing = db.execute('SELECT id,full_name,user_id FROM public.teachers WHERE teacher_code=?', (teacher['id'],)).fetchone()
+                if existing and (existing['user_id'] not in [None, account] or existing['full_name'] != teacher['name']):
+                    raise ValueError(f'{teacher["id"]}: the school teacher code has a different name or account. Review it before linking.')
+                linked = db.execute('SELECT id FROM public.teachers WHERE user_id=? AND teacher_code<>?', (account, teacher['id'])).fetchone()
+                if linked:
+                    raise ValueError('A Teacher account is already linked to another teacher code.')
+                row = db.execute('INSERT INTO public.teachers(teacher_code,full_name,user_id) VALUES (?,?,?) ON CONFLICT(teacher_code) DO UPDATE SET user_id=excluded.user_id RETURNING id',
+                                 (teacher['id'], teacher['name'], account)).fetchone()
+                teacher['public_teacher_id'] = row['id']
+            saved = self.save(candidate, revision, connection=db)
+        return {**saved, 'data': candidate}
+
+    def check_publication(self, db, data, actor, role, generation_actor):
+        configured = self.env.get('SCHEDULER_PUBLISHER_ROLE')
+        if configured != 'academic_coordinator' or role != configured:
+            raise PermissionError('School publishing authority has not been configured. Draft preparation remains available.')
+        if not actor or not db.execute("SELECT id FROM public.users WHERE auth_user_id=?::uuid AND role=? AND account_status='active'", (actor, configured)).fetchone():
+            raise PermissionError('An active authorized publisher account is required.')
+        if not generation_actor:
+            raise ValueError('Generate a fresh draft with your signed-in account before publication.')
+        if data.get('demo') or data.get('trial') or not data.get('rooms_enabled'):
+            raise ValueError('Use confirmed school inputs with room checks enabled before publication.')
+        term_id = integer(data.get('school_term_id'), 1, 32767)
+        term = db.execute('SELECT school_year,name FROM public.terms WHERE id=?', (term_id,)).fetchone()
+        if not term or (term['school_year'], term['name']) != (data['school_year'].strip(), data['period'].strip()):
+            raise ValueError('Link this planning period to its school term before publication.')
+        seen = set()
+        for teacher in data['teachers']:
+            teacher_id = integer(teacher.get('public_teacher_id'), 1, 9223372036854775807)
+            linked = db.execute("SELECT t.id FROM public.teachers t JOIN public.users u ON u.id=t.user_id WHERE t.id=? AND t.teacher_code=? AND t.full_name=? AND u.role='teacher' AND u.account_status='active'", (teacher_id, teacher['id'], teacher['name'])).fetchone()
+            if not linked or teacher_id in seen:
+                raise ValueError('Link every teacher to a distinct active Teacher account before publication.')
+            seen.add(teacher_id)
+        # One public-facing version per school term, even if a workspace was renamed.
+        db.execute("UPDATE runs SET status='superseded' WHERE school_term_id=? AND status='published'", (term_id,))
+        db.execute("UPDATE public.schedule_runs SET status='superseded' WHERE term_id=? AND status='published'", (term_id,))
+        return term_id

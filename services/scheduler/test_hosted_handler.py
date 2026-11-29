@@ -2,9 +2,12 @@
 import json
 import threading
 import unittest
+import tempfile
+from pathlib import Path
 from http.client import HTTPConnection
 from http.server import ThreadingHTTPServer
-from app import make_handler
+from app import make_handler, Store
+from workbook import demo_data
 
 
 class HostedHandlerTests(unittest.TestCase):
@@ -57,3 +60,30 @@ class HostedHandlerTests(unittest.TestCase):
         status, _ = self.request(server, '/api/generate', 'x' * 32,
                                  {'id': 'test', 'revision': 'test', 'seconds': 300})
         self.assertEqual(status, 400)
+
+    def test_hosted_generation_requires_actor_and_records_verified_gateway_identity(self):
+        with tempfile.TemporaryDirectory() as folder:
+            store = Store(Path(folder) / 'audit.sqlite')
+            saved = store.save(demo_data(), None)
+            server = ThreadingHTTPServer(('127.0.0.1', 0), make_handler(store, 'x'*32, hosted=True))
+            worker = threading.Thread(target=server.serve_forever, daemon=True)
+            worker.start()
+            try:
+                status, _ = self.request(server, '/api/generate', 'x'*32, {**saved, 'seconds': 2})
+                self.assertEqual(403, status)
+                self.assertEqual([], store.runs(saved['id']))
+                client = HTTPConnection('127.0.0.1', server.server_port)
+                actor = '00000000-0000-4000-8000-000000000001'
+                client.request('POST', '/api/generate', json.dumps({**saved, 'seconds': 2}),
+                               {'X-SNCS-Gateway': 'x'*32, 'X-SNCS-Actor': actor,
+                                'X-SNCS-Local': '1', 'Content-Type': 'application/json'})
+                response = client.getresponse()
+                self.assertEqual(200, response.status)
+                result = json.loads(response.read())
+                self.assertEqual(actor, result['generated_by'])
+                self.assertEqual(actor, store.run(result['id'])['generated_by'])
+                self.assertTrue(result['result']['verified'])
+                client.close()
+            finally:
+                server.shutdown()
+                server.server_close()

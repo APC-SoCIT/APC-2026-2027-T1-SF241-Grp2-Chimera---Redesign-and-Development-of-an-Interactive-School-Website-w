@@ -16,6 +16,7 @@ class handler(BaseHTTPRequestHandler):
     """Explicit Vercel Python entrypoint using the shared request handlers."""
     log_message = _implementation.log_message
     trusted = _implementation.trusted
+    actor = _implementation.actor
     respond = _implementation.respond
     guarded = _implementation.guarded
     do_GET = _implementation.do_GET

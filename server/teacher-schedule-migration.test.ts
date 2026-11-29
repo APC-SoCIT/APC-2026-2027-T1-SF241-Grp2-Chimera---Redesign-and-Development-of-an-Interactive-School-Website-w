@@ -57,6 +57,8 @@ describe("teacher schedule migration", () => {
       "202611130001_sc13_admin_auth.sql", "202611140001_sc20_staff_portal_role.sql",
       "202611140002_sc18_manage_staff_accounts.sql", "202611140003_sc21_registrar_application_access.sql",
       "202611140004_sc19_sc30_staff_access.sql", "202611170001_pb07_teacher_schedule.sql",
+      "20261122100625_add_private_scheduler_version_storage.sql",
+      "20261129141242_scheduler_audit_and_teacher_publication.sql",
     ]) {
       await db.exec(readFileSync(new URL(`../supabase/migrations/${migration}`, import.meta.url), "utf8"));
     }
@@ -131,4 +133,37 @@ describe("teacher schedule migration", () => {
       await expect(asUser(teacherA, `select * from public.${table}`)).rejects.toMatchObject({ code: "42501" });
     }
   });
+  it("reads the audited coordinator publication snapshot and hides drafts, trials and other teachers", async () => {
+    const snapshot = {
+      confirmed:true, demo:false, trial:false,
+      teachers:[{id:'INPUT-A', public_teacher_id:1},{id:'INPUT-B', public_teacher_id:2}],
+      sections:[{id:'Section A', grade:7}],
+    };
+    const result = {activities:[{section:'Section A',advisers:'INPUT-A',kind:'Recess',day:'Mon',start:510,end:540}], entries:[
+      {teacher:'INPUT-A', section:'Section A', subject:'Frozen Mathematics', day:'Wed', start:465, end:510, room:'Computer Lab', is_fixed:true},
+      {teacher:'INPUT-B', section:'Section A', subject:'Other teacher lesson', day:'Thu', start:540, end:600, room:'Room B'},
+    ]};
+    await db.query("insert into sncs_scheduler.workspaces values ('snapshot-qa','{}','revision','now')");
+    await db.query(`insert into sncs_scheduler.runs(id,workspace,input_hash,snapshot,result,status,created,generated_by,published_by,school_term_id,published)
+      values ('snapshot-run','snapshot-qa','hash',$1,$2,'draft','now',$3,$3,1,'2099-01-01T00:00:00Z')`, [JSON.stringify(snapshot), JSON.stringify(result), admin]);
+    try {
+      expect((await schedule(teacherA)).entries).not.toContainEqual(expect.objectContaining({subject:'Frozen Mathematics'}));
+      await db.exec("update sncs_scheduler.runs set status='published' where id='snapshot-run'");
+      expect((await schedule(teacherA)).entries).toEqual([
+        {day_of_week:3, start_time:'07:45', end_time:'08:30', subject:'Frozen Mathematics', section:'Section A', grade_level:7, strand:null, room:'Computer Lab', is_fixed:true},
+      ]);
+      expect((await schedule(teacherB)).entries).toEqual([expect.objectContaining({subject:'Other teacher lesson'})]);
+      expect((await schedule(teacherA)).activities).toEqual([expect.objectContaining({subject:'Recess · Adviser supervision',start_time:'08:30',end_time:'09:00'})]);
+      expect((await schedule(teacherB)).activities).toEqual([]);
+      await db.query("update sncs_scheduler.runs set snapshot=$1 where id='snapshot-run'",[JSON.stringify({...snapshot,trial:true})]);
+      expect((await schedule(teacherA)).entries).not.toContainEqual(expect.objectContaining({subject:'Frozen Mathematics'}));
+      for (const role of [registrar, admin, '']) {
+        await expect(asUser(role, 'select public.get_teacher_schedule()')).rejects.toMatchObject({code:'42501'});
+      }
+      await expect(asUser(teacherA,'select * from sncs_scheduler.runs')).rejects.toMatchObject({code:'42501'});
+    } finally {
+      await db.exec("delete from sncs_scheduler.runs where id='snapshot-run'; delete from sncs_scheduler.workspaces where id='snapshot-qa'");
+    }
+  });
+
 });
