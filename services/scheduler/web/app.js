@@ -52,7 +52,7 @@ function markDirty() {
   updateState();
 }
 function updateState() {
-  $('save-state').textContent = loadFormDirty ? 'Teaching-load form not saved' : dirty ? 'Unsaved changes' : 'Saved on this computer';
+  $('save-state').textContent = loadFormDirty ? 'Teaching-load form not saved' : dirty ? 'Unsaved changes' : 'Saved in this workspace';
   $('dataset-badge').textContent = data.trial ? 'TRIAL · REAL LOADS / TEST RULES' : data.demo ? 'DEMO DATA' : 'SCHOOL DATA · REVIEW REQUIRED';
   $('dataset-badge').classList.toggle('gold', !!data.demo);
   updatePublishButton();
@@ -172,7 +172,7 @@ function resetLoadForm(row = null) {
   $('load-section-count').value = 1;
   $('load-form-title').textContent = row ? 'Edit teaching load' : 'Add a teaching load';
   $('load-edit-badge').textContent = row ? 'EDITING ASSIGNMENT' : 'NEW ASSIGNMENT';
-  $('load-submit').textContent = row ? 'Save teaching-load changes' : 'Save teaching load locally';
+  $('load-submit').textContent = row ? 'Save teaching-load changes' : 'Save teaching load';
   $('load-cancel').textContent = row ? 'Cancel edit' : 'Clear form';
   const missing = ['teachers','sections','subjects'].filter((key) => !data[key].length);
   $('load-prerequisites').hidden = !missing.length;
@@ -467,7 +467,7 @@ $('add-row').addEventListener('click', () => {
   data[table].push(row); $('search').value = ''; markDirty(); renderTable(); renderMetrics();
   const wrap = $('input-table').parentElement; wrap.scrollTop = wrap.scrollHeight;
 });
-$('save').addEventListener('click', () => operation('Saving inputs on this computer…',async () => { await saveInputs(); notice('Inputs saved locally. The published timetable has not changed.'); }));
+$('save').addEventListener('click', () => operation('Saving inputs…',async () => { await saveInputs(); notice('Inputs saved. The published timetable has not changed.'); }));
 $('demo').addEventListener('click', () => { if (!discardOkay()) return; operation('Loading the fictional example…',async () => {
   const example = await request('/api/demo');
   const periods = await request('/api/workspaces');
@@ -489,7 +489,7 @@ $('restore').addEventListener('change', async () => {
     const value = JSON.parse(await file.text());
     if (value?.day_plans !== undefined && (!Array.isArray(value.day_plans) || value.day_plans.length > 100 || value.day_plans.some(r => !r || typeof r !== 'object' || Array.isArray(r) || Object.values(r).some(v => v !== null && typeof v === 'object')))) throw new Error('The school-day settings in this working copy are invalid.');
     if (!value || value.schema_version !== 1 || Object.keys(specs).some((k) => !Array.isArray(value[k]) || value[k].some((r) => !r || typeof r !== 'object' || Array.isArray(r) || Object.values(r).some((v) => v !== null && typeof v === 'object'))) || typeof value.school_year !== 'string' || typeof value.period !== 'string' || typeof value.demo !== 'boolean') throw new Error('This is not a schema-version-1 scheduling working copy.');
-    value.confirmed = false; setData(value); notice('Working copy restored for review. Save locally when ready.');
+    value.confirmed = false; setData(value); notice('Working copy restored for review. Save when ready.');
   });
 });
 $('workbook').addEventListener('change', async () => {

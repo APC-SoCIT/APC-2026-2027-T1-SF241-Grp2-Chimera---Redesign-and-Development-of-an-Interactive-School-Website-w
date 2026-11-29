@@ -59,7 +59,7 @@ function initWorkspace() {
   document.addEventListener('click', e => {
     const b = e.target.closest('button'); if (!b || busy) return;
     if (b.hasAttribute('data-manual')) { switchTable('loads'); showView('inputs'); }
-    if (b.hasAttribute('data-save-working')) operation('Saving your changes…', async () => { await saveInputs(); notice('Changes saved on this computer. Run checks before generating a new timetable.'); });
+    if (b.hasAttribute('data-save-working')) operation('Saving your changes…', async () => { await saveInputs(); notice('Changes saved. Run checks before generating a new timetable.'); });
     if (b.dataset.timeGroup) { timeGroup = b.dataset.timeGroup; timePlan = -1; renderSchoolTimes(); }
     if (b.hasAttribute('data-add-plan')) { data.day_plans ||= []; data.day_plans.push(blankPlan(timeGroup)); timePlan = data.day_plans.length-1; markDirty(); renderSchoolTimes(); }
     if (b.hasAttribute('data-remove-plan')) { data.day_plans.splice(timePlan,1); timePlan = -1; markDirty(); renderSchoolTimes(); }

@@ -22,7 +22,7 @@ The project follows the architecture proposed in the SSYSADD1 paper:
 - **Data and files:** Supabase PostgreSQL and public TLC PDFs in Supabase Storage;
   enrollment document uploads are disabled
 - **Staff authentication:** Supabase Auth with role-checked staff routes
-- **Scheduling (future backlog):** a separate Python service using Google OR-Tools
+- **Scheduling:** Google OR-Tools CP-SAT via WebAssembly in the Express backend
 
 The browser-local CMS design preview is available at `/admin/content` when enabled;
 Admins open it from the Admin dashboard after signing in through the staff portal.
@@ -31,13 +31,13 @@ The Supabase staff portal starts at `/login`; its protected Admin dashboard is `
 Registrar and Teacher dashboards retain their existing paths.
 See [staff login setup](docs/sc13-login-page.md) and
 [Registrar workflow](docs/manage-enrollment-application.md) for configuration.
-Shared CMS persistence and scheduling remain future work.
+Shared CMS persistence remains future work.
 
-An isolated [local scheduling preparation workbench](services/scheduler/README.md)
-now supports coordinator entry, SNCS Excel import preview, validation, CP-SAT
-generation, and local draft/publication testing. Academic Coordinators now open it
-from their signed-in dashboard through a role-checked API gateway. Scheduling
-storage remains in the Python service's SQLite database. See [coordinator setup](docs/coordinator-scheduling-setup.md)
+Academic Coordinators manage scheduling from their signed-in dashboard. The
+workbench supports coordinator entry, SNCS Excel import preview, validation, CP-SAT
+generation, review, and publication through a role-checked API. Scheduling uses
+SQLite locally and can use the existing Supabase PostgreSQL database in production.
+See [coordinator setup](docs/coordinator-scheduling-setup.md)
 and [Sprint 3 scope and remaining school decisions](docs/scheduling-preparation.md).
 
 ## PB-10 public website
@@ -56,7 +56,7 @@ and [Sprint 3 scope and remaining school decisions](docs/scheduling-preparation.
 
 ## Local development
 
-Use Node.js 22.12+ and pnpm.
+Use Node.js 24 and pnpm for the integrated scheduler.
 
 ```bash
 pnpm install

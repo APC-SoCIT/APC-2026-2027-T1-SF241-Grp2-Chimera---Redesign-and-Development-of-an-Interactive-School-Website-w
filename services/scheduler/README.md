@@ -8,7 +8,8 @@ are outside this version, per the confirmed product decision.
 The Python workbench now also opens inside the Academic Coordinator's verified
 staff dashboard. Express checks the current Supabase session and coordinator role
 on every data request, and the Python gateway mode requires an internal secret.
-Storage remains SQLite; Supabase scheduling persistence is not yet implemented.
+Local storage remains SQLite; the hosted adapter persists versioned snapshots in
+the existing school's Supabase database. See [hosting](../../docs/scheduler-hosting.md).
 The standalone loopback preview still runs independently. See
 [portal setup](../../docs/coordinator-scheduling-setup.md) for both modes.
 

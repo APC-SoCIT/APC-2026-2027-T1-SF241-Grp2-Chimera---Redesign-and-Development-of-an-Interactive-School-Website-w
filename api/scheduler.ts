@@ -1,2 +1,2 @@
-import { createSchedulerApi } from '../server/scheduler.js';
-export default createSchedulerApi();
+import { createLegacySchedulerApi } from '../server/scheduler.js';
+export default createLegacySchedulerApi();

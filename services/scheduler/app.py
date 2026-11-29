@@ -75,6 +75,9 @@ class Store:
                          school_year=json.loads(r['data'])['school_year'], period=json.loads(r['data'])['period'])
                     for r in db.execute('SELECT * FROM workspaces ORDER BY updated DESC')]
 
+    def lock(self, db):
+        db.execute('BEGIN IMMEDIATE')
+
     def get_workspace(self, key):
         with self.connect() as db:
             row = db.execute('SELECT * FROM workspaces WHERE id=?', (key,)).fetchone()
@@ -90,11 +93,11 @@ class Store:
         serialized = encoded(data)
         new_revision = uuid.uuid4().hex
         with self.connect() as db:
-            db.execute('BEGIN IMMEDIATE')
+            self.lock(db)
             row = db.execute('SELECT revision FROM workspaces WHERE id=?', (key,)).fetchone()
             if row and row['revision'] != revision:
                 raise Conflict('This period was changed elsewhere. Download your working copy, then reopen the saved period before saving again.')
-            db.execute('INSERT OR REPLACE INTO workspaces VALUES (?,?,?,?)', (key, serialized, new_revision, now()))
+            db.execute('INSERT INTO workspaces VALUES (?,?,?,?) ON CONFLICT(id) DO UPDATE SET data=excluded.data, revision=excluded.revision, updated=excluded.updated', (key, serialized, new_revision, now()))
         return dict(id=key, revision=new_revision)
 
     def generate(self, key, revision, time_limit):
@@ -145,7 +148,7 @@ class Store:
         if not isinstance(reviewer, str) or not reviewer.strip():
             raise ValueError('Enter the coordinator/reviewer name for the local review record.')
         with self.connect() as db:
-            db.execute('BEGIN IMMEDIATE')
+            self.lock(db)
             row = db.execute('SELECT * FROM runs WHERE id=?', (run_id,)).fetchone()
             if not row or row['status'] != 'draft':
                 raise ValueError('Only a verified draft can be published.')
@@ -172,7 +175,7 @@ class Store:
         return run if run and not run['policy_errors'] else None
 
 
-def make_server(store, port=8765, gateway_secret=None):
+def make_handler(store, gateway_secret=None, hosted=False):
     class Handler(BaseHTTPRequestHandler):
         server_version = 'SNCSLocal/1'
 
@@ -180,13 +183,16 @@ def make_server(store, port=8765, gateway_secret=None):
             pass  # Do not log teacher data or query strings.
 
         def trusted(self, mutation=False):
+            if hosted and not gateway_secret:
+                raise PermissionError('Scheduling gateway is not configured.')
             if gateway_secret and not hmac.compare_digest(self.headers.get('X-SNCS-Gateway', ''), gateway_secret):
                 raise PermissionError('Open scheduling through the Academic Coordinator staff portal.')
-            expected = {f'127.0.0.1:{self.server.server_port}', f'localhost:{self.server.server_port}'}
             host = self.headers.get('Host', '')
             origin = self.headers.get('Origin')
-            if host not in expected or (origin and origin != 'http://' + host):
-                raise PermissionError('Open this workbench using its localhost URL.')
+            if not hosted:
+                expected = {f'127.0.0.1:{self.server.server_port}', f'localhost:{self.server.server_port}'}
+                if host not in expected or (origin and origin != 'http://' + host):
+                    raise PermissionError('Open this workbench using its localhost URL.')
             if mutation and self.headers.get('X-SNCS-Local') != '1':
                 raise PermissionError('Use the local workbench to change scheduling data.')
 
@@ -231,7 +237,7 @@ def make_server(store, port=8765, gateway_secret=None):
                 mime = 'text/html' if name.endswith('.html') else 'text/javascript' if name.endswith('.js') else 'text/css'
                 self.respond((ROOT / 'web' / name).read_bytes(), content_type=mime + '; charset=utf-8')
             elif url.path == '/api/health':
-                self.respond({'status': 'ready', 'service': 'scheduler'})
+                self.respond({'status': 'ready', 'service': 'scheduler', **(store.health() if hosted else {})})
             elif url.path == '/api/workspaces':
                 self.respond(store.workspaces())
             elif url.path == '/api/workspace':
@@ -302,14 +308,19 @@ def make_server(store, port=8765, gateway_secret=None):
             elif path == '/api/validate':
                 self.respond(validate(payload['data'])[0])
             elif path == '/api/generate':
-                self.respond(store.generate(payload['id'], payload['revision'], payload.get('seconds', 10)))
+                seconds = integer(payload.get('seconds', 10), 1, 240 if hosted else 300)
+                self.respond(store.generate(payload['id'], payload['revision'], seconds))
             elif path == '/api/publish':
                 self.respond(store.publish(payload['id'], payload.get('reviewer', '')))
             else:
                 self.respond({'error': 'API route not found.'}, 404)
 
-    # This deliberately cannot be exposed to the network via a --host flag.
-    return ThreadingHTTPServer(('127.0.0.1', port), Handler)
+    return Handler
+
+
+def make_server(store, port=8765, gateway_secret=None):
+    # The development server remains loopback-only.
+    return ThreadingHTTPServer(('127.0.0.1', port), make_handler(store, gateway_secret))
 
 
 def main():

@@ -15,6 +15,6 @@ if (process.env.NODE_ENV === 'production') {
     res.sendFile(resolve(dist, 'index.html'));
   });
 }
-app.listen(Number(process.env.PORT ?? 3001), process.env.HOST ?? '127.0.0.1', () => {
+app.listen(Number(process.env.PORT ?? 3001), process.env.HOST ?? (process.env.NODE_ENV === 'production' ? '0.0.0.0' : '127.0.0.1'), () => {
   console.info(`School backend ready on port ${process.env.PORT ?? 3001}`);
 });
