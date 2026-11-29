@@ -18,8 +18,18 @@ still need confirmation; these rules have not been implemented in this checkpoin
 
 Keep the current deployment operational first. Do not deploy this older website
 checkout over current main or merge this checkpoint simply to repair hosting.
-Actual Academic Coordinator sign-in and the embedded production workspace need
-interactive verification with an authorized school account.
+Signed-in production verification completed on 29 November using the user's
+authorized Academic Coordinator session. The embedded workspace saved a separate
+fictional period, passed readiness checks, generated a verified 12-meeting draft,
+displayed class and teacher schedules, and reopened the saved version. The live
+export request returned HTTP 200; the browser automation did not independently
+confirm the downloaded file. Publication stayed disabled for unconfirmed inputs.
+No school timetable was published or existing school period changed.
+
+Verification period: `DEMO - Live coordinator verification - 2026-11-29`.
+Version: `bfb3fa7bc8a347d9a89f597a0d1255a9`.
+Website deployment: `dpl_5d4k3mJF8H81XaxsDXq1bgRSxvzi`.
+Python deployment: `dpl_B7pW3UtQxgGbYcoGzzwXZgmzVArq`.
 
 No environment secrets, school input files, local databases or generated
 teacher schedules belong in this checkpoint.
