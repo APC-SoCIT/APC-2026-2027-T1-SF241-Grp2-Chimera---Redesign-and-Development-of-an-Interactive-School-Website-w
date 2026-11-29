@@ -36,8 +36,8 @@ HTML/CSS/JS shell is available without sign-in; school data is not embedded in i
 The parent dashboard sends the current access token only to its own same-origin
 frame, in memory. Refresh updates the token; access loss removes the frame.
 Tokens are not placed in URLs, exports or localStorage by the scheduler bridge.
-The server sends only the internal gateway secret to Python, never the browser's
-bearer token or cookies. Python in `--gateway` mode rejects direct unauthenticated
+The server sends the internal gateway secret plus the verified actor UUID and
+role to Python, never the browser's bearer token or cookies. Python in `--gateway` mode rejects direct unauthenticated
 requests, including health requests. The standalone `python app.py serve` remains
 a separate, loopback-only development preview.
 

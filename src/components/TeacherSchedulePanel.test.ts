@@ -67,6 +67,18 @@ describe("TeacherSchedulePanel", () => {
     }
   });
 
+  it("shows adviser supervision without counting it as teaching hours", async () => {
+    client.rpc.mockResolvedValue({data:{...published, activities:[entry({subject:'Recess · Adviser supervision',start_time:'09:00',end_time:'09:30',is_fixed:false})]},error:null});
+    const wrapper = mount(TeacherSchedulePanel);
+    try {
+      await flushPromises();
+      expect(wrapper.text()).toContain('Recess · Adviser supervision');
+      expect(wrapper.text()).toContain('2.8 teaching hours');
+      expect(wrapper.text()).toContain('1 adviser duties');
+      expect(wrapper.text()).toContain('3 classes a week');
+    } finally { wrapper.unmount(); }
+  });
+
   it("filters to a single day", async () => {
     client.rpc.mockResolvedValue({ data: published, error: null });
     const wrapper = mount(TeacherSchedulePanel);

@@ -13,8 +13,9 @@ tables, alongside the existing public school schema. It does not migrate or alte
 the existing public teachers, teaching loads, scheduling, enrollment or account
 tables. Browser roles have no privileges on the private schema; RLS is enabled.
 The server uses the database connection, after the website gateway verifies the
-current coordinator session and role. Snapshot storage is not synchronization
-with the existing public scheduling tables.
+current coordinator session and role. Draft storage stays private. The Teacher RPC reads only each linked teacher's
+lessons from the published frozen snapshot, retaining the existing public
+scheduling tables as a legacy fallback.
 
 ## Deploy Python
 
@@ -30,6 +31,11 @@ Production environment:
 - `SCHEDULER_PROJECT_REF`: Config, `ddjfwiaifkpmlnyrsxnx`.
 - `SCHEDULER_INTERNAL_SECRET`: Secret, at least 32 random characters, identical to
   the website gateway setting. Do not prefix it with `VITE_`.
+
+`SCHEDULER_PUBLISHER_ROLE` must remain unset until the school confirms publishing
+authority. The implemented coordinator path accepts only `academic_coordinator`;
+other values keep publication disabled. An Admin decision requires an Admin
+review workflow and role tests before enabling publication.
 
 Apply the checked-in migration through Supabase before using the backend.
 Production requests never create or modify schema automatically. The protected
@@ -69,3 +75,36 @@ Run `pnpm test:scheduler` and `pnpm test:scheduler-gateway`. Hosted smoke checks
 must also verify real PostgreSQL save/read, stale revision rejection, frozen
 input snapshots, real-load generation, export, and trial publication rejection.
 Keep credentials and real teacher files out of Git and logs.
+
+## Rooms, account links and publication
+
+Under School records, list available rooms/laboratories, assign each section's
+home classroom and choose the room type required by each subject. Enable room
+checks in Generate schedules. Fixed meetings reserve their exact class period,
+teacher, section/strand and eligible room; they count toward the existing weekly
+requirements. Missing laboratory capacity returns an error or infeasible result
+rather than omitting lessons. An independent check repeats these constraints
+before publication. Workbook imports retain their format; add room data afterward.
+
+In Teachers, choose an existing active Teacher account for each teacher and save
+the period/account links. This creates the school term and teacher registry
+records explicitly; it never creates login accounts or changes staff roles.
+The project initially had no term or teacher registry records. Create the real
+school accounts through the existing Admin workflow before linking all teachers.
+A teacher code linked to another account is rejected. Account linking and the
+workspace revision save commit together.
+
+The gateway sends the actor UUID and role verified through Supabase Auth and
+ignores browser-supplied identity headers. Hosted generation requires that
+identity. Historical runs without an actor remain readable but cannot be
+published to the Teacher portal. Publication requires configured authority, a
+currently active publisher, confirmed school inputs, room checks, a matching
+school term and an explicit active Teacher account link for every teacher.
+Supersession and publication commit in one transaction. The Teacher RPC retains
+its live-session/Teacher-role guard and never exposes drafts, trials or other
+teachers' lessons. Browser roles cannot query the private tables directly.
+
+Apply `20261129141242_scheduler_audit_and_teacher_publication.sql` before deploying
+the audit-aware Python service. Stage and test website and Python builds, then
+promote them together: the newer gateway supplies the required actor header.
+Do not publish a real school timetable solely for deployment testing.

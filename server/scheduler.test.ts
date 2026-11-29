@@ -41,7 +41,7 @@ it('verifies the token and current database role before forwarding without brows
   expect(createClient).toHaveBeenCalledWith(env.SUPABASE_URL,env.SUPABASE_PUBLISHABLE_KEY,expect.objectContaining({global:{headers:{Authorization:'Bearer test-token'}}}));
   const [url,options]=forward.mock.calls[0];
   expect(String(url)).toBe('http://127.0.0.1:8766/api/workspaces');
-  expect(options?.headers).toEqual({'X-SNCS-Gateway':env.SCHEDULER_INTERNAL_SECRET,'X-SNCS-Local':'1'});
+  expect(options?.headers).toEqual({'X-SNCS-Gateway':env.SCHEDULER_INTERNAL_SECRET,'X-SNCS-Local':'1','X-SNCS-Actor':'coordinator','X-SNCS-Role':'academic_coordinator'});
   expect(options?.redirect).toBe('error');
 });
 it('rejects expired sessions and role lookup outages without calling Python',async()=>{
@@ -69,4 +69,10 @@ it('reports a disconnected Python service without exposing request contents or s
   forward.mockRejectedValueOnce(new Error(env.SCHEDULER_INTERNAL_SECRET));
   const result=await request(app()).get(path).set('Authorization','Bearer token').expect(503);
   expect(result.body.error).toContain('unavailable');expect(JSON.stringify(result.body)).not.toContain(env.SCHEDULER_INTERNAL_SECRET);
+});
+
+it('takes the audited actor from Auth and ignores forged browser actor and role headers',async()=>{
+  await request(app()).post('/api/scheduler?path=%2Fapi%2Fgenerate').set('Authorization','Bearer token')
+    .set('X-SNCS-Actor','forged-account').set('X-SNCS-Role','admin').send({}).expect(200);
+  expect(forward.mock.calls[0][1]?.headers).toMatchObject({'X-SNCS-Actor':'coordinator','X-SNCS-Role':'academic_coordinator'});
 });

@@ -10,6 +10,7 @@ import json
 import re
 from collections import Counter, defaultdict
 from copy import deepcopy
+from rooms import prepare_rooms, is_fixed, verify_rooms
 from school_day import GROUPS, adviser_ids, prepare_school_days, school_cutoff_violations
 
 DAYS = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat']
@@ -115,7 +116,11 @@ def shape_error(data):
             return f'{table}: provide a list of at most 2,000 records.'
         if any(not isinstance(row, dict) or any(isinstance(v, (dict, list)) for v in row.values()) for row in records):
             return f'{table}: each record must contain simple text, numeric or checkbox fields.'
-    for flag in ['trial', 'elementary_after_secondary', 'spread_lessons']:
+    for table in ['rooms', 'fixed_meetings']:
+        records = data.get(table, [])
+        if not isinstance(records, list) or len(records) > 2000 or any(not isinstance(r, dict) or any(isinstance(v, (dict, list)) for v in r.values()) for r in records):
+            return f'{table}: provide at most 2,000 records with simple fields.'
+    for flag in ['trial', 'elementary_after_secondary', 'spread_lessons', 'rooms_enabled']:
         if flag in data and type(data[flag]) is not bool:
             return f'{flag}: provide a true/false value.'
     plans = data.get('day_plans', [])
@@ -403,8 +408,10 @@ def validate(data):
         issue('TRIAL', 'TRIAL ONLY: provisional times, curriculum choices and workload allowances are not school approval. This scenario cannot be published.', warning=True)
     if secondary_first:
         issue('ELEMENTARY_DEFERRED', 'Trial assumption: elementary is scheduled after JHS/SHS and must respect occupied times. Elementary timetable feasibility has not been established; its weekly teaching minutes still count toward workload.', warning=True)
-    issue('SCOPE', 'Checks cover supplied curriculum, teacher/section/strand overlap, bell times, availability and workload. Rooms, travel time, qualifications and student elective overlaps are not modeled yet.', warning=True)
+    issue('SCOPE', 'Checks cover supplied curriculum, teacher/section/strand overlap, bell times, availability and workload. Room checks are optional and must be enabled with school room data. Travel time, qualifications and student elective overlaps are not modeled.', warning=True)
     model['choices'] = choices
+    if not report['errors']:
+        prepare_rooms(data, model, issue, minute, overlap, meeting_teachers, cohort_ids)
     return report, None if report['errors'] else model
 
 
@@ -418,7 +425,7 @@ def solve(data, time_limit=10):
     cp = cp_model.CpModel()
     selected = []
     assumptions = {}
-    teacher_day, section_day = defaultdict(list), defaultdict(list)
+    teacher_day, section_day, room_day = defaultdict(list), defaultdict(list), defaultdict(list)
     coverage = defaultdict(list)
     equivalent_allocations = defaultdict(list)
     repeat_terms = []
@@ -437,14 +444,18 @@ def solve(data, time_limit=10):
                 variables = []
                 for index in model['choices'][load['id'], sec, duration] if count else []:
                     slot = model['slots'][index]
-                    var = cp.new_bool_var(f'{load["id"]}_{sec}_{index}')
-                    selected.append((assigned_load, slot, var))
-                    variables.append(var)
-                    per_day[slot['day']].append(var)
-                    for teacher in meeting_teachers(assigned_load, model):
-                        teacher_day[teacher, slot['day']].append((slot, var))
-                    for cohort in cohort_ids(assigned_load, model['section_map'], model['subject_map']):
-                        section_day[sec, cohort, slot['day']].append((slot, var))
+                    rooms = model['room_choices'].get((load['id'], sec), []) if model['rooms_enabled'] else [None]
+                    for room in rooms:
+                        var = cp.new_bool_var(f'{load["id"]}_{sec}_{index}_{room}')
+                        selected.append((assigned_load, slot, room, var))
+                        variables.append(var)
+                        per_day[slot['day']].append(var)
+                        if room is not None:
+                            room_day[room, slot['day']].append((slot, var))
+                        for teacher in meeting_teachers(assigned_load, model):
+                            teacher_day[teacher, slot['day']].append((slot, var))
+                        for cohort in cohort_ids(assigned_load, model['section_map'], model['subject_map']):
+                            section_day[sec, cohort, slot['day']].append((slot, var))
                 cp.add(sum(variables) == count * assignment)
             for variables in per_day.values():
                 cp.add(sum(variables) <= model['daily'])
@@ -462,8 +473,12 @@ def solve(data, time_limit=10):
     if any(not load.get('section') for load in model['loads']):
         for req in model['requirements']:
             cp.add(sum(coverage[class_key(req, model['subject_map'])]) == 1)
+    for fixed in model['fixed_meetings']:
+        cp.add(sum(var for ld, slot, room, var in selected if ld['id'] == fixed['load'] and
+                   ld['section'] == fixed['section'] and room == fixed['room'] and
+                   all(slot[k] == fixed[k] for k in ['day', 'start', 'end'])) == 1)
     # Using actual interval overlap catches staggered bell times across grade groups.
-    for values in list(teacher_day.values()) + list(section_day.values()):
+    for values in list(teacher_day.values()) + list(section_day.values()) + list(room_day.values()):
         for start in {s['start'] for s, _ in values}:
             covering = [v for s, v in values if s['start'] <= start < s['end']]
             if len(covering) > 1:
@@ -487,8 +502,9 @@ def solve(data, time_limit=10):
     if status in [cp_model.FEASIBLE, cp_model.OPTIMAL]:
         result['entries'] = [{'load': ld['id'], 'teacher': ld['teacher'], 'subject': ld['subject'],
                               'section': ld['section'], 'strand': ld.get('strand') or model['subject_map'][ld['subject']].get('strand') or '',
-                              'day': s['day'], 'start': s['start'], 'end': s['end']}
-                             for ld, s, var in selected if solver.value(var)]
+                              'day': s['day'], 'start': s['start'], 'end': s['end'],
+                              **({'room': room, 'is_fixed': is_fixed(model, ld['id'], ld['section'], s, room)} if model['rooms_enabled'] else {})}
+                             for ld, s, room, var in selected if solver.value(var)]
         result['entries'].sort(key=lambda e: (DAYS.index(e['day']), e['start'], e['section'], e['subject']))
         problems = verify(data, result['entries'])
         if problems:
@@ -577,6 +593,7 @@ def verify(data, entries, activities=_UNSPECIFIED_ACTIVITIES, *, require_workloa
                 cb = set(cohort_ids(b, model['section_map'], model['subject_map']))
                 if ca & cb:
                     errors.append(f'Section/strand double booking: {a["section"]}.')
+    errors.extend(verify_rooms(model, checked, overlap))
     if activities is not _UNSPECIFIED_ACTIVITIES and activities != schedule_activities(model, checked):
         errors.append('School-day activities or adviser duties changed.')
     return errors

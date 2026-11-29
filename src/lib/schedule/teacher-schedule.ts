@@ -25,6 +25,7 @@ export type TeacherSchedule = {
   teacher_name?: string;
   run: { school_year: string; term: string; published_at: string | null } | null;
   entries: ScheduleEntry[];
+  activities?: ScheduleEntry[]; // Adviser supervision, separate from teaching hours.
 };
 
 export class ScheduleError extends Error {

@@ -3,16 +3,19 @@ const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({'&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;', "'":'&#39;'}[c]));
 const specs = {
   teachers: {title:'Teachers', help:'Keep one record per teacher. Other teaching minutes count toward workload; fixed duties also need unavailable times.', fields:[['id','Teacher ID'],['name','Teacher name'],['limit','Regular min/week','number'],['extra_minutes','Other teaching min/week','number'],['elementary','Teaches elementary','boolean'],['availability_confirmed','All external times confirmed','boolean'],['approved_overload','Approved extra min/week','number'],['overload_reason','Allowance reason & approver']]},
-  sections: {title:'Sections', help:'A combined SHS section lists its strands separated by commas. Core classes occupy all strands.', fields:[['id','Section name'],['grade','Grade','grade'],['strands','Strands (e.g. ABM, ICT)']]},
-  subjects: {title:'Subjects', help:'Include only subjects offered in this period. Use explicit curriculum requirements for strand and subtrack offerings.', fields:[['id','Subject name'],['grade','Grade / Any','anygrade'],['kind','Type','kind'],['strand','Strand (if applicable)']]},
+  sections: {title:'Sections', help:'A combined SHS section lists its strands separated by commas. Core classes occupy all strands.', fields:[['id','Section name'],['room','Home classroom','rooms'],['grade','Grade','grade'],['strands','Strands (e.g. ABM, ICT)']]},
+  subjects: {title:'Subjects', help:'Include only subjects offered in this period. Use explicit curriculum requirements for strand and subtrack offerings.', fields:[['id','Subject name'],['room_kind','Room type','roomkind'],['rooms','Allowed rooms (comma-separated)'],['grade','Grade / Any','anygrade'],['kind','Type','kind'],['strand','Strand (if applicable)']]},
   requirements: {title:'Curriculum', help:'Required lessons, independent of teacher assignments. A required lesson with no teacher blocks generation. Check imported requirements against the official curriculum.', fields:[['id','Requirement ID'],['section','Section','sections'],['subject','Subject','subjects'],['strand','Strand only'],['n60','60-min/week','number'],['n45','45-min/week','number']]},
   loads: {title:'Teaching loads', help:'One teacher + subject + section per record. Enter 60- and 45-minute meetings separately; totals are recalculated.', fields:[['id','Load ID'],['teacher','Teacher','teachers'],['section','Section','sections'],['subject','Subject','subjects'],['strand','Strand only'],['n60','60-min/week','number'],['n45','45-min/week','number']]},
   bells: {title:'Bell times', help:'Use actual school times, including breaks. Unused rows may have both times blank. Supported class lengths: 45 or 60 minutes.', fields:[['group','Grade group','group'],['days','Days (Mon-Thu, Fri)'],['label','Period / break'],['kind','Type','bellkind'],['start','Start time'],['end','End time']]},
+  rooms: {title:'Rooms & laboratories', help:'List rooms available this period. Turn on room checks in Readiness checks. Assign home classrooms under Sections and laboratory types under Subjects.', fields:[['id','Room name'],['kind','Room type','roomkind']]},
+  fixed_meetings: {title:'Fixed meetings', help:'Keep an existing lab or class meeting at its exact time. Enable room checks first. The time must match a class period and the required weekly teaching load.', fields:[['id','Fixed meeting ID'],['load','Teaching load','loads'],['section','Section','sections'],['day','Day','day'],['start','Starts'],['end','Ends'],['room','Room','rooms']]},
   unavailable: {title:'Unavailable times', help:'Record all fixed teaching duties and unavailable intervals. Every entered row needs a teacher, days and valid start/end times.', fields:[['teacher','Teacher','teachers'],['days','Days (Mon,Wed or Mon-Fri)'],['start','Start time'],['end','End time'],['reason','Reason']]},
 };
 let data, workspaceId = null, revision = null, dirty = true, table = 'loads', preview = null, run = null, published = null, busy = false;
 let editingLoadId = null, loadFormDirty = false;
 let draftAudience = 'section';
+let schoolCatalog = {hosted:false, can_publish:true, terms:[],teachers:[],accounts:[]};
 const knownRevisions = new Map();
 const periodKey = () => JSON.stringify([data.school_year.trim(), data.period.trim()]);
 
@@ -67,13 +70,14 @@ function updateState() {
   renderWorkspace();
 }
 function setData(value, id = null, rev = null) {
-  data = value; workspaceId = id; revision = rev; dirty = !rev; run = null; published = null;
+  data = value; data.rooms ||= []; data.fixed_meetings ||= []; workspaceId = id; revision = rev; dirty = !rev; run = null; published = null;
   editingLoadId = null; loadFormDirty = false;
   $('school-year').value = data.school_year;
   $('period').value = data.period;
   $('daily').value = data.max_per_day;
   $('spread-lessons').checked = !!data.spread_lessons;
   $('confirmed').checked = !!data.confirmed;
+  $('rooms-enabled').checked = !!data.rooms_enabled;
   $('search').value = '';
   $('load-list-teacher').value = '';
   if (rev) knownRevisions.set(periodKey(), rev);
@@ -98,8 +102,8 @@ function renderMetrics() {
   $('metrics').innerHTML = values.map(([label,count]) => `<div class="metric"><span>${label}</span><strong>${count}</strong></div>`).join('');
 }
 function optionsFor(type) {
-  if (['teachers','sections','subjects'].includes(type)) return data[type].map((r) => [r.id, type === 'teachers' ? `${r.id} · ${r.name}` : r.id]);
-  const lists = {grade:[7,8,9,10,11,12],anygrade:['Any',7,8,9,10,11,12],kind:['Core','Strand','Homeroom'],group:['7-8','9-10','11','12','11-12'],bellkind:['Class','Recess','Lunch']};
+  if (['teachers','sections','subjects','rooms','loads'].includes(type)) return data[type].map((r) => [r.id, type === 'teachers' ? `${r.id} · ${r.name}` : type === 'loads' ? `${r.id} · ${r.subject} · ${r.section || 'Automatic section'}` : r.id]);
+  const lists = {day:['Mon','Tue','Wed','Thu','Fri','Sat'],roomkind:['Classroom','Computer','TLE','Laboratory'],grade:[7,8,9,10,11,12],anygrade:['Any',7,8,9,10,11,12],kind:['Core','Strand','Homeroom'],group:['7-8','9-10','11','12','11-12'],bellkind:['Class','Recess','Lunch']};
   return (lists[type] || []).map((v) => [v,v]);
 }
 function fieldHtml(row, index, field) {
@@ -114,7 +118,17 @@ function fieldHtml(row, index, field) {
   const numeric = type === 'number' && (typeof value === 'number' || /^\d*$/.test(String(value)));
   return `<input ${attrs} type="${numeric ? 'number' : 'text'}" ${numeric ? 'min="0" step="1"' : ''} value="${esc(value)}" class="${['name','id','overload_reason','reason'].includes(key) ? 'wide' : ''}">`;
 }
+function renderSchoolLinks() {
+  const panel = $('school-link-editor');
+  panel.hidden = !schoolCatalog.hosted || table !== 'teachers';
+  if (panel.hidden) return;
+  panel.innerHTML = `<h3>Teacher portal accounts</h3><p>Link each teacher to their own existing school account. This also registers the current school year and period for publication. Drafts stay private.</p>${!schoolCatalog.accounts.length ? '<p>No active Teacher accounts are available. The school Admin must create the real accounts first.</p>' : ''}<div class="table-wrap"><table><thead><tr><th>Teacher</th><th>School Teacher account</th></tr></thead><tbody>${data.teachers.map((t,i) => {
+    const linked = schoolCatalog.teachers.find(r => String(r.id) === String(t.public_teacher_id));
+    return `<tr><td>${esc(t.id)} · ${esc(t.name)}</td><td><select data-account-link="${i}" aria-label="School account for ${esc(t.name)}"><option value="">Not linked</option>${schoolCatalog.accounts.map(a => `<option value="${esc(a.id)}" ${String(a.id) === String(linked?.user_id) ? 'selected' : ''}>${esc(a.full_name)} · #${esc(a.id)}</option>`).join('')}</select></td></tr>`;
+  }).join('')}</tbody></table></div><button class="secondary" id="save-school-links">Save period & account links</button><p>Demo and trial periods cannot be linked. Linking does not create login accounts or change staff roles.</p>`;
+}
 function renderTable() {
+  renderSchoolLinks();
   const spec = specs[table], query = $('search').value.toLowerCase();
   $('table-title').textContent = spec.title;
   $('table-help').textContent = spec.help;
@@ -354,11 +368,13 @@ function renderRun() {
     renderDraftSchedule();
   }
   if (!good && result.report?.errors.length) renderReport(result.report,'failed-report');
+  if (schoolCatalog.hosted) $('run-detail').insertAdjacentHTML('beforeend', `<p class="muted">Generated by account: ${esc(run.generated_by || 'Unknown historical account')}${run.published_by ? ' · Published by account: '+esc(run.published_by) : ''}</p>`);
   updatePublishButton();
 }
 function updatePublishButton() {
   const button = $('publish');
   if (!button || !run) return;
+  if (schoolCatalog.hosted && !schoolCatalog.can_publish) { button.disabled = true; $('publish-help').textContent = 'School publishing authority is awaiting confirmation. You can save, generate and review drafts.'; return; }
   button.disabled = busy || dirty || run.status !== 'draft' || !run.snapshot.confirmed || !run.result.verified;
   if (run.snapshot.trial) { button.disabled = true; $('publish-help').textContent = 'Provisional trial only. This version cannot be published as a school schedule.'; return; }
   if (run.status === 'draft' && run.result.report?.warnings?.some((issue) => issue.code === 'WORKLOAD')) {
@@ -372,7 +388,7 @@ async function loadTeacher() {
   if (!workspaceId) { $('teacher-detail').innerHTML = '<p>Save the period, generate a verified draft, and publish it locally first.</p>'; return; }
   published = await request('/api/published?id=' + encodeURIComponent(workspaceId));
   if (!published) { $('teacher-detail').innerHTML = '<p>No schedule is published for this period. Unpublished drafts are not visible.</p>'; return; }
-  $('teacher-detail').innerHTML = `<div class="report-title"><h3>Published schedule${published.snapshot.demo ? ' · DEMO' : ''}</h3><span class="pill">READ ONLY PREVIEW</span></div><p>${esc(published.snapshot.school_year)} · ${esc(published.snapshot.period)} · Reviewed locally by ${esc(published.reviewer)}</p><p class="muted">This is a local teacher-view preview. Account-based access is not connected.</p><div class="schedule-controls"><label>Teacher<select id="teacher-filter">${audienceOptions(published,'teacher')}</select></label><button class="secondary" id="print-published">Print / save as PDF</button></div><div id="published-schedule"></div>`;
+  $('teacher-detail').innerHTML = `<div class="report-title"><h3>Published schedule${published.snapshot.demo ? ' · DEMO' : ''}</h3><span class="pill">READ ONLY PREVIEW</span></div><p>${esc(published.snapshot.school_year)} · ${esc(published.snapshot.period)} · Reviewed locally by ${esc(published.reviewer)}</p><p class="muted">${schoolCatalog.hosted ? 'Teachers see only their own linked lessons on their Teacher dashboard.' : 'This is a local teacher-view preview. Account-based access is not connected.'}</p><div class="schedule-controls"><label>Teacher<select id="teacher-filter">${audienceOptions(published,'teacher')}</select></label><button class="secondary" id="print-published">Print / save as PDF</button></div><div id="published-schedule"></div>`;
   weeklySchedule('published-schedule',published,'teacher',$('teacher-filter').value);
 }
 function discardOkay() { return (!dirty && !loadFormDirty) || window.confirm('You have unsaved input changes. Continue without saving them?'); }
@@ -483,9 +499,11 @@ $('add-row').addEventListener('click', () => {
   data[table].push(row); $('search').value = ''; markDirty(); renderTable(); renderMetrics();
   const wrap = $('input-table').parentElement; wrap.scrollTop = wrap.scrollHeight;
 });
+$('rooms-enabled').addEventListener('change', () => { data.rooms_enabled = $('rooms-enabled').checked; markDirty(); });
 $('save').addEventListener('click', () => operation('Saving inputs on this computer…',async () => { await saveInputs(); notice('Inputs saved locally. The published timetable has not changed.'); }));
 $('demo').addEventListener('click', () => { if (!discardOkay()) return; operation('Loading the fictional example…',async () => {
   const example = await request('/api/demo');
+  schoolCatalog = await request('/api/catalog');
   const periods = await request('/api/workspaces');
   const existing = periods.find(w => w.school_year === example.school_year && w.period === example.period);
   if (existing) { const w = await request('/api/workspace?id=' + existing.id); setData(w.data,w.id,w.revision); }
@@ -569,6 +587,17 @@ $('teacher-detail').addEventListener('change',(event) => { if (event.target.id =
 $('teacher-detail').addEventListener('click',(event) => { if (event.target.closest('#print-published') && !busy) printSchedule(published,'teacher',$('teacher-filter').value); });
 $('refresh-teacher').addEventListener('click', () => operation('Reading the published local version…',async () => { await loadTeacher(); notice('Published view refreshed.'); }));
 window.addEventListener('beforeunload', (event) => { if (dirty || loadFormDirty) { event.preventDefault(); event.returnValue = ''; } });
+document.addEventListener('click', (event) => {
+  if (!event.target.closest('#save-school-links') || busy) return;
+  const links = Object.fromEntries([...document.querySelectorAll('[data-account-link]')].map(select => [data.teachers[Number(select.dataset.accountLink)].id, select.value]));
+  operation('Saving school account links…', async () => {
+    const saved = await request('/api/school-links', {data, revision, links});
+    schoolCatalog = await request('/api/catalog');
+    setData(saved.data, saved.id, saved.revision);
+    await refreshWorkspaces();
+    notice('Period and account links saved. Confirm the inputs and generate a fresh draft before publication.');
+  });
+});
 initWorkspace();
 operation('Opening the local scheduling workspace…',async () => {
   const periods = await request('/api/workspaces');
