@@ -378,6 +378,9 @@ function updatePublishButton() {
   if (schoolCatalog.hosted && !schoolCatalog.can_publish) { button.disabled = true; $('publish-help').textContent = 'School publishing authority is awaiting confirmation. You can save, generate and review drafts.'; return; }
   button.disabled = busy || dirty || run.status !== 'draft' || !run.snapshot.confirmed || !run.result.verified;
   if (run.snapshot.trial) { button.disabled = true; $('publish-help').textContent = 'Provisional trial only. This version cannot be published as a school schedule.'; return; }
+  if (schoolCatalog.hosted && run.snapshot.demo) { button.disabled = true; $('publish-help').textContent = 'Demo schedules cannot be published to teachers. Prepare a school-data period first.'; return; }
+  if (schoolCatalog.hosted && !run.snapshot.rooms_enabled) { button.disabled = true; $('publish-help').textContent = 'Enable room checks and generate a fresh draft before publication.'; return; }
+  if (schoolCatalog.hosted && (!run.snapshot.school_term_id || run.snapshot.teachers.some(t => !t.public_teacher_id))) { button.disabled = true; $('publish-help').textContent = 'Save the school period and link every teacher to their own school account under Teachers, then generate a fresh draft.'; return; }
   if (run.status === 'draft' && run.result.report?.warnings?.some((issue) => issue.code === 'WORKLOAD')) {
     button.disabled = true;
     $('publish-help').textContent = 'Resolve the workload warnings or record approved allowances, then generate a fresh draft before publication.';
@@ -606,7 +609,7 @@ operation('Opening the scheduling workspace…',async () => {
     $('save').textContent = 'Save inputs to school database';
     const longest = $('seconds').querySelector('option[value="300"]');
     if (longest) { longest.value = '240'; longest.textContent = '4 minutes · full-school trial'; }
-    document.querySelector('.confirmation small').textContent = 'This records input review readiness. Publication also requires authorized staff and linked school accounts.';
+    $('confirmed').closest('label').querySelector('small').textContent = 'This records input review readiness. Publication also requires authorized staff and linked school accounts.';
   }
   const periods = await request('/api/workspaces');
   if (periods.length) { const w = await request('/api/workspace?id=' + periods[0].id); setData(w.data,w.id,w.revision); }

@@ -19,14 +19,19 @@ const run = {
 };
 afterEach(() => { vi.unstubAllGlobals(); document.body.innerHTML=''; });
 
-it.each([true,false])('initializes hosted controls before opening saved data (hosted=%s)',async(hosted)=>{
+it.each([
+  {hosted:true,enabled:false,demo:true}, {hosted:false,enabled:true,demo:true},
+  {hosted:true,enabled:true,demo:true}, {hosted:true,enabled:true,demo:false},
+])('initializes saved data and publication prerequisites (%j)',async({hosted,enabled,demo})=>{
+  const inputs = {...structuredClone(data),demo};
+  const version = {...run,snapshot:inputs};
   document.documentElement.innerHTML = readFileSync(web+'index.html','utf8');
   const api = vi.fn(async(path:string) => {
-    const value = path==='/api/catalog' ? {hosted,can_publish:!hosted,terms:[],teachers:[],accounts:[{id:7,full_name:'School Teacher'}]} :
+    const value = path==='/api/catalog' ? {hosted,can_publish:enabled,terms:[],teachers:[],accounts:[{id:7,full_name:'School Teacher'}]} :
       path==='/api/workspaces' ? [{id:'period',revision:'rev',school_year:data.school_year,period:data.period}] :
-      path.startsWith('/api/workspace?') ? {id:'period',revision:'rev',data:structuredClone(data)} :
+      path.startsWith('/api/workspace?') ? {id:'period',revision:'rev',data:inputs} :
       path.startsWith('/api/runs?') ? [{id:run.id,created:'2026-11-29T00:00:00Z',status:'draft',solver:'OPTIMAL'}] :
-      path.startsWith('/api/run?') ? run : null;
+      path.startsWith('/api/run?') ? version : null;
     if(value===null) throw Error('Unexpected UI API call: '+path);
     return new Response(JSON.stringify(value),{headers:{'Content-Type':'application/json'}});
   });
@@ -45,7 +50,7 @@ it.each([true,false])('initializes hosted controls before opening saved data (ho
   await vi.waitFor(()=>expect(document.getElementById('draft-schedule')?.textContent).toContain('Mathematics'));
   if(hosted){
     expect(document.getElementById('run-detail')?.textContent).toContain('verified-account-fixture');
-    expect(document.getElementById('publish-help')?.textContent).toContain('authority is awaiting confirmation');
+    expect(document.getElementById('publish-help')?.textContent).toContain(!enabled?'authority is awaiting confirmation':demo?'Demo schedules cannot be published':'link every teacher');
     expect((document.getElementById('publish') as HTMLButtonElement).disabled).toBe(true);
   }
 });

@@ -59,9 +59,10 @@ Teacher browser login or a real school publication.
 
 ## Remaining Definition of Done requirements
 
-1. Confirm whether the school authorizes Academic Coordinator or Admin to publish.
-   Publishing remains disabled. The implemented coordinator path accepts only
-   `academic_coordinator`; an Admin choice needs its own review workflow and tests.
+1. Publisher decision resolved on 30 November: the user confirmed Academic
+   Coordinator. Production is configured with
+   `SCHEDULER_PUBLISHER_ROLE=academic_coordinator`. Timetable input confirmation,
+   Teacher-account links and the school’s normal sign-off are still required.
 2. Link the real school teachers explicitly to their existing active Teacher
    accounts. At inspection the school registry had zero terms/teachers and only
    two active Teacher accounts. The Admin must supply the real missing accounts;
@@ -75,3 +76,33 @@ Teacher browser login or a real school publication.
 
 The Express rewrite and newly requested no-hole/half-day/break/distribution rules
 remain parked and are not part of these releases.
+
+## Live completion check — 30 November 2026
+
+PR #52 merged the hosted catalog startup and search-limit correction at
+`bafddd5`. Its website build `dpl_HfJ1x3RPMxZeSaC5uUj9BKNpsnTU` was promoted.
+Two additional DOM integration tests passed for saved-period startup in hosted
+and local modes, bringing the aggregate automated verification to 544 checks.
+The build and focused lint passed.
+
+The live signed-in coordinator dashboard was retested after that release:
+
+- Teacher-account choices appear when opening a saved period. No demo teacher
+  was linked to a real school account.
+- The four-minute hosted choice successfully generated version
+  `178a03bc30424b9d99796408e9e1ebc2`: OPTIMAL, 12 verified meetings.
+- Both Teacher and class views show the fixed Computer Lab meeting, room names
+  and the same frozen version. Desktop screenshots capture all five weekdays.
+- The review page displays the generating account. The database audit check on
+  the earlier live version `cc0bef1d34f34484bb06660d003a7a27` matched the active
+  coordinator's Auth UUID; this was a real gateway request, not the API harness.
+- Publish to teachers stays disabled with the explicit pending-authority
+  explanation. No school timetable was published.
+
+The final help-text correction targets the review-confirmation checkbox without
+changing the weekly-distribution explanation. This does not alter solver rules.
+SC-9 comment 10149 contains the earlier room/Teacher/class screenshots; final
+results and clearer desktop evidence are added as follow-up Jira comments.
+The user subsequently confirmed Academic Coordinator as publisher on 30 November.
+Real account/input confirmation, normal school timetable sign-off and independent
+review remain outstanding; no demo or trial timetable is approved by that decision.

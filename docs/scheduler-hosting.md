@@ -108,3 +108,8 @@ Apply `20261129141242_scheduler_audit_and_teacher_publication.sql` before deploy
 the audit-aware Python service. Stage and test website and Python builds, then
 promote them together: the newer gateway supplies the required actor header.
 Do not publish a real school timetable solely for deployment testing.
+
+SNCS production decision (30 November 2026): the user confirmed Academic
+Coordinator as publisher. The Production setting is
+`SCHEDULER_PUBLISHER_ROLE=academic_coordinator`; this does not approve any
+particular timetable or remove the account-link/input validation requirements.
