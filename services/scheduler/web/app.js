@@ -606,7 +606,7 @@ operation('Opening the scheduling workspace…',async () => {
     $('save').textContent = 'Save inputs to school database';
     const longest = $('seconds').querySelector('option[value="300"]');
     if (longest) { longest.value = '240'; longest.textContent = '4 minutes · full-school trial'; }
-    document.querySelector('.confirmation small').textContent = 'This records input review readiness. Publication also requires authorized staff and linked school accounts.';
+    $('confirmed').closest('label').querySelector('small').textContent = 'This records input review readiness. Publication also requires authorized staff and linked school accounts.';
   }
   const periods = await request('/api/workspaces');
   if (periods.length) { const w = await request('/api/workspace?id=' + periods[0].id); setData(w.data,w.id,w.revision); }
