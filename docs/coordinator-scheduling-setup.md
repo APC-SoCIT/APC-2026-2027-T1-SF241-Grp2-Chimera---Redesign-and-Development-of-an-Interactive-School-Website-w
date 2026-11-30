@@ -64,15 +64,12 @@ Set its server-side `SCHEDULER_URL` and `SCHEDULER_INTERNAL_SECRET`, alongside t
 same public Supabase settings and exact `APP_ORIGIN`. Do not use a browser-visible
 URL or a `VITE_` variable for the internal secret.
 
-Vercel does not start or host this persistent OR-Tools/SQLite service automatically.
-Run Python with `--gateway` on a persistent host, behind a private connection or
-HTTPS reverse proxy that forwards to its loopback listener with the correct Host.
-Share the internal secret only between Express/Vercel and that service. Use one
-persistent database owner; do not put SQLite in an ephemeral Vercel function.
-Long solves must fit the deployment plan's execution window (the adapter is set
-to 300 seconds). Queueing/durable execution and Supabase scheduling persistence
-remain production integration work. No deployment or production env changes were
-performed for this local setup.
+Production uses a separate Vercel Python project with OR-Tools and private
+Supabase snapshot storage; SQLite is used only for local preparation/testing.
+The Python service requires the internal gateway secret and verified actor
+headers. Hosted solves are capped at 240 seconds within a 300-second function.
+See [Python hosting](scheduler-hosting.md) for deployment, migrations and TLS.
+Academic Coordinator was confirmed as publisher on 30 November 2026.
 
 ## Verification
 
@@ -84,7 +81,48 @@ uses a synthetic coordinator Auth fixture, saves and generates a timetable throu
 Express, reopens the immutable version, and downloads its CSV. It is separate
 from website-only CI because OR-Tools must be installed first.
 
-Browser verification confirmed the configured sign-in page and signed-out
-coordinator redirect. A real coordinator credential was not available to the
-agent, so a real successful staff sign-in was not claimed; the successful flow
-was exercised with automated session fixtures and the real Python service.
+Live coordinator sign-in, draft generation, both timetable projections and the
+persisted actor were verified on 29–30 November. Ordinary Teacher browser
+acceptance against an approved school publication still needs real school
+account links and confirmed inputs. See the dated release verification reports.
+
+## School inputs to confirm
+
+The client load is a starting point; confirm that it is the latest revision.
+For each school year/term, obtain:
+
+- The section/strand list and the required subjects and weekly meeting counts
+  for each section, independently of whether a teacher is already assigned.
+- Teacher assignments, regular workload/other teaching minutes, approved
+  allowances, and any fixed unavailable days/times. Automatic section allocation
+  can select eligible sections; the curriculum must still list those sections.
+- Bell times by grade group: school days, arrival/routines, 45/60-minute class
+  slots, recess, lunch where applicable, and dismissal/supervision windows.
+  Confirm the current Grade 12 morning/afternoon arrangement; earlier messages
+  differed. The firm latest end is 17:00.
+- Each section's adviser(s) and required routine, break, homeroom and dismissal
+  supervision.
+- Home classrooms and available Computer/TLE/other labs, subject room types and
+  eligible rooms, plus any fixed class/lab meetings with day, start, end and room.
+- The final approved rules and exceptions. The newer no-vacant/half-day rules
+  remain on their separate workstream; entering a note does not activate a new
+  solver constraint. Current meeting lengths are 45 or 60 minutes: a 225-minute
+  requirement could be 3×60 + 1×45 only if the coordinator approves that pattern.
+
+Teacher portal account linking is an identity mapping, not a solver input:
+the load's teacher code/name is connected to that person's existing active
+Teacher login. Admin creates the real staff accounts; Coordinator selects the
+matching account under Teachers and uses **Save period & account links**.
+Passwords are not needed for linking. Draft generation works without these
+links; the current school-publication flow requires every teacher to be linked.
+
+## Full published timetable (SC-65)
+
+Coordinator **Published timetable** opens the selected period's frozen published
+version in read-only mode. Switch between Class schedules and Teacher schedules,
+select any section/teacher, and print or download the published projections.
+The heading records the source version and Philippine publication time. Working
+draft changes do not alter the display; an empty/unverifiable publication never
+falls back to a draft. The ordinary Teacher portal remains restricted to that
+teacher's own published meetings and adviser duties. This is a signed-in staff
+feature; the Jira story does not grant anonymous website visitors access.
