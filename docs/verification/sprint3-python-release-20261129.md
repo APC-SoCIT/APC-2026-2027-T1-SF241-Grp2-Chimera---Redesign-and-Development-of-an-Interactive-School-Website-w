@@ -59,9 +59,10 @@ Teacher browser login or a real school publication.
 
 ## Remaining Definition of Done requirements
 
-1. Confirm whether the school authorizes Academic Coordinator or Admin to publish.
-   Publishing remains disabled. The implemented coordinator path accepts only
-   `academic_coordinator`; an Admin choice needs its own review workflow and tests.
+1. Publisher decision resolved on 30 November: the user confirmed Academic
+   Coordinator. Production is configured with
+   `SCHEDULER_PUBLISHER_ROLE=academic_coordinator`. Timetable input confirmation,
+   Teacher-account links and the school’s normal sign-off are still required.
 2. Link the real school teachers explicitly to their existing active Teacher
    accounts. At inspection the school registry had zero terms/teachers and only
    two active Teacher accounts. The Admin must supply the real missing accounts;
@@ -102,5 +103,6 @@ The final help-text correction targets the review-confirmation checkbox without
 changing the weekly-distribution explanation. This does not alter solver rules.
 SC-9 comment 10149 contains the earlier room/Teacher/class screenshots; final
 results and clearer desktop evidence are added as follow-up Jira comments.
-School authority, real account/input confirmation and independent review remain
-the outstanding acceptance requirements listed above.
+The user subsequently confirmed Academic Coordinator as publisher on 30 November.
+Real account/input confirmation, normal school timetable sign-off and independent
+review remain outstanding; no demo or trial timetable is approved by that decision.
