@@ -76,3 +76,11 @@ it('takes the audited actor from Auth and ignores forged browser actor and role 
     .set('X-SNCS-Actor','forged-account').set('X-SNCS-Role','admin').send({}).expect(200);
   expect(forward.mock.calls[0][1]?.headers).toMatchObject({'X-SNCS-Actor':'coordinator','X-SNCS-Role':'academic_coordinator'});
 });
+
+it.each(['/api/published?id=period','/api/run?id=draft','/api/export?id=published&format=csv'])(
+  'denies ordinary Teachers the full coordinator timetable API (%s)',async(route)=>{
+    rpc.mockResolvedValue({data:'teacher',error:null});
+    await request(app()).get('/api/scheduler?path='+encodeURIComponent(route))
+      .set('Authorization','Bearer teacher-session').expect(403);
+    expect(forward).not.toHaveBeenCalled();
+  });

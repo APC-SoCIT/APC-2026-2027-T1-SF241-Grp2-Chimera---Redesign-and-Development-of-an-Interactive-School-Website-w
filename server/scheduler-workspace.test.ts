@@ -54,3 +54,76 @@ it.each([
     expect((document.getElementById('publish') as HTMLButtonElement).disabled).toBe(true);
   }
 });
+
+const publishedSnapshot = {
+  ...structuredClone(data),period:'Frozen published term',
+  teachers:[{id:'P1',name:'Published Teacher One'},{id:'P2',name:'Published Teacher Two'}],
+  sections:[{id:'Class One',grade:7,room:'Computer Lab'},{id:'Class Two',grade:7,room:'Room B'}],
+  loads:[{id:'A',teacher:'P1',section:'Class One',subject:'Published Science'},
+    {id:'B',teacher:'P2',section:'Class Two',subject:'Published English'}],
+};
+const publishedVersion = {
+  id:'published-fixture',status:'published',published:'2026-11-30T02:00:00Z',snapshot:publishedSnapshot,
+  result:{verified:true,entries:[
+    {load:'A',teacher:'P1',section:'Class One',subject:'Published Science',strand:'',day:'Mon',start:450,end:510,room:'Computer Lab',is_fixed:true},
+    {load:'B',teacher:'P2',section:'Class Two',subject:'Published English',strand:'',day:'Tue',start:510,end:555,room:'Room B',is_fixed:false},
+  ]},
+};
+async function openPublishedFixture(value:unknown) {
+  document.documentElement.innerHTML = readFileSync(web+'index.html','utf8');
+  const api=vi.fn(async(path:string, options?:RequestInit)=>{
+    if (options?.method && options.method !== 'GET') throw Error('Published viewing must not change scheduling data.');
+    const body=path==='/api/catalog'?{hosted:true,can_publish:true,terms:[],teachers:[],accounts:[]}:
+      path==='/api/workspaces'?[{id:'period',revision:'rev',school_year:data.school_year,period:data.period}]:
+      path.startsWith('/api/workspace?')?{id:'period',revision:'rev',data:structuredClone(data)}:
+      path.startsWith('/api/runs?')?[]:path.startsWith('/api/published?')?value:undefined;
+    if(body===undefined)throw Error('Unexpected API call: '+path);
+    return new Response(JSON.stringify(body),{headers:{'Content-Type':'application/json'}});
+  });
+  vi.stubGlobal('fetch',api);
+  window.eval(['timetable.js','workspace.js','app.js'].map(f=>readFileSync(web+f,'utf8')).join('\n'));
+  const link=document.querySelector('[data-view="teacher"]') as HTMLButtonElement;
+  await vi.waitFor(()=>expect(document.querySelector('#saved-period option[value="period"]')).not.toBeNull());
+  await vi.waitFor(()=>expect(link.disabled).toBe(false));
+  link.click();
+  await vi.waitFor(()=>expect(document.getElementById('teacher-detail')?.textContent).not.toContain('Loading the published timetable'));
+  return api;
+}
+
+it('filters the same frozen publication by every teacher or section without modifying inputs',async()=>{
+  const api=await openPublishedFixture(publishedVersion);
+  const pane=document.getElementById('teacher-detail')!;
+  expect(pane.textContent).toContain('PUBLISHED · READ ONLY');
+  expect(pane.textContent).toContain('Frozen published term');
+  expect(pane.textContent).toContain('Philippine time');
+  const grid=()=>document.getElementById('published-schedule')!;
+  expect(grid().textContent).toContain('Class schedule');
+  expect(grid().textContent).toContain('Published Science');
+  expect(grid().textContent).toContain('Computer Lab · Fixed');
+  expect(grid().textContent).not.toContain('Published English');
+  let selector=document.getElementById('published-entity') as HTMLSelectElement;
+  selector.value='Class Two';selector.dispatchEvent(new Event('change',{bubbles:true}));
+  expect(grid().textContent).toContain('Published English');
+  expect(grid().textContent).not.toContain('Published Science');
+  (pane.querySelector('[data-published-audience="teacher"]') as HTMLButtonElement).click();
+  expect(grid().textContent).toContain('Published Teacher One');
+  selector=document.getElementById('published-entity') as HTMLSelectElement;
+  selector.value='P2';selector.dispatchEvent(new Event('change',{bubbles:true}));
+  expect(grid().textContent).toContain('Published Teacher Two');
+  expect(grid().textContent).toContain('Room B');
+  expect(grid().textContent).not.toContain('Mathematics');
+  (pane.querySelector('[data-published-audience="section"]') as HTMLButtonElement).click();
+  expect((document.getElementById('published-entity') as HTMLSelectElement).value).toBe('Class Two');
+  expect(pane.querySelector('input,textarea,[data-save-working],#publish,#generate')).toBeNull();
+  expect(api.mock.calls.some(([,options])=>options?.method==='POST')).toBe(false);
+  expect((document.getElementById('period') as HTMLInputElement).value).toBe(data.period);
+});
+
+it.each([null,{...publishedVersion,status:'draft'}, {...publishedVersion,result:{...publishedVersion.result,verified:false}}])(
+  'never substitutes a draft or unverifiable result for the published timetable (%j)',async(value)=>{
+    await openPublishedFixture(value);
+    const pane=document.getElementById('teacher-detail')!;
+    expect(pane.querySelector('.timetable-sheet')).toBeNull();
+    expect(pane.textContent).toContain(value?'could not be verified':'No timetable is published');
+    expect(pane.textContent).not.toContain('Published Science');
+  });

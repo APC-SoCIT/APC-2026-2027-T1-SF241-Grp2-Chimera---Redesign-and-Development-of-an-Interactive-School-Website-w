@@ -14,7 +14,8 @@ const specs = {
 };
 let data, workspaceId = null, revision = null, dirty = true, table = 'loads', preview = null, run = null, published = null, busy = false;
 let editingLoadId = null, loadFormDirty = false;
-let draftAudience = 'section';
+let draftAudience = 'section', publishedAudience = 'section';
+let publishedSelection = {teacher:'',section:''};
 let schoolCatalog = {hosted:false, can_publish:true, terms:[],teachers:[],accounts:[]};
 const knownRevisions = new Map();
 const periodKey = () => JSON.stringify([data.school_year.trim(), data.period.trim()]);
@@ -388,13 +389,37 @@ function updatePublishButton() {
   }
   $('publish-help').textContent = dirty ? 'Unsaved edits: save and generate a fresh draft before publication.' : !run.snapshot.confirmed ? 'This draft used unconfirmed inputs. Confirm inputs in Readiness checks, then generate a new draft.' : run.status === 'published' ? 'This is the published local version.' : run.status !== 'draft' ? 'Open or generate a draft to publish.' : 'Local publication rechecks the saved version and keeps one published schedule for this period.';
 }
-async function loadTeacher() {
-  if (!workspaceId) { $('teacher-detail').innerHTML = '<p>Save the period, generate a verified draft, and publish it locally first.</p>'; return; }
-  published = await request('/api/published?id=' + encodeURIComponent(workspaceId));
-  if (!published) { $('teacher-detail').innerHTML = '<p>No schedule is published for this period. Unpublished drafts are not visible.</p>'; return; }
-  $('teacher-detail').innerHTML = `<div class="report-title"><h3>Published schedule${published.snapshot.demo ? ' · DEMO' : ''}</h3><span class="pill">READ ONLY PREVIEW</span></div><p>${esc(published.snapshot.school_year)} · ${esc(published.snapshot.period)} · Reviewed locally by ${esc(published.reviewer)}</p><p class="muted">${schoolCatalog.hosted ? 'Teachers see only their own linked lessons on their Teacher dashboard.' : 'This is a local teacher-view preview. Account-based access is not connected.'}</p><div class="schedule-controls"><label>Teacher<select id="teacher-filter">${audienceOptions(published,'teacher')}</select></label><button class="secondary" id="print-published">Print / save as PDF</button></div><div id="published-schedule"></div>`;
-  weeklySchedule('published-schedule',published,'teacher',$('teacher-filter').value);
+function renderPublishedSchedule(type = publishedAudience) {
+  if (!published || !['teacher','section'].includes(type)) return;
+  publishedAudience = type;
+  const options = SNCSTimetable.entities(published,type);
+  if (!options.some(e => e.id === publishedSelection[type])) publishedSelection[type] = options[0]?.id || '';
+  const stamp = published.published ? new Date(published.published) : null;
+  const date = stamp && !Number.isNaN(stamp.getTime()) ? stamp.toLocaleString('en-PH',{timeZone:'Asia/Manila'})+' · Philippine time' : 'Publication date not recorded';
+  $('teacher-detail').innerHTML = `<div class="report-title"><h3>Published timetable${published.snapshot.demo ? ' · DEMO' : ''}</h3><span class="pill">PUBLISHED · READ ONLY</span></div><p>${esc(published.snapshot.school_year)} · ${esc(published.snapshot.period)} · Version ${esc(published.id.slice(0,8))}</p><p class="muted">${esc(date)}. These views use the same published version. Draft changes do not alter it.</p><div class="schedule-tabs" aria-label="Published schedule audience"><button class="secondary" data-published-audience="section" aria-pressed="${type === 'section'}">Class schedules</button><button class="secondary" data-published-audience="teacher" aria-pressed="${type === 'teacher'}">Teacher schedules</button></div><div class="schedule-controls"><label><span>${type === 'teacher' ? 'Teacher' : 'Section'}</span><select id="published-entity">${options.map(e => `<option value="${esc(e.id)}" ${e.id === publishedSelection[type] ? 'selected' : ''}>${esc(e.name)}</option>`).join('')}</select></label><button class="secondary" id="print-published" ${options.length ? '' : 'disabled'}>Print / save this schedule as PDF</button></div><div id="published-schedule"></div><div class="schedule-downloads"><button class="secondary" data-published-download="teacher">Download all teacher schedules</button><button class="secondary" data-published-download="section">Download all class schedules</button></div>`;
+  if (options.length) weeklySchedule('published-schedule',published,type,publishedSelection[type]);
+  else $('published-schedule').textContent = `No ${type === 'teacher' ? 'teachers' : 'sections'} are registered in this published version.`;
 }
+async function loadTeacher() {
+  const requestedWorkspace = workspaceId;
+  if (!requestedWorkspace) { published = null; $('teacher-detail').innerHTML = '<p>Choose a saved school period to view its published timetable.</p>'; return; }
+  $('teacher-detail').innerHTML = '<p role="status">Loading the published timetable…</p>';
+  try {
+    const version = await request('/api/published?id=' + encodeURIComponent(requestedWorkspace));
+    if (requestedWorkspace !== workspaceId) return;
+    if (!version) { published = null; $('teacher-detail').innerHTML = '<p>No timetable is published for this period. Drafts stay in Review schedules.</p>'; return; }
+    if (version.status !== 'published' || !version.result?.verified) throw new Error('The current published timetable could not be verified. Refresh or contact the coordinator.');
+    if (version.id !== published?.id) publishedSelection = {teacher:'',section:''};
+    published = version;
+    renderPublishedSchedule();
+  } catch (error) {
+    if (requestedWorkspace !== workspaceId) return;
+    published = null;
+    $('teacher-detail').innerHTML = '<p role="alert">'+esc(error.message)+'</p>';
+    throw error;
+  }
+}
+
 function discardOkay() { return (!dirty && !loadFormDirty) || window.confirm('You have unsaved input changes. Continue without saving them?'); }
 function downloadWorking() {
   const url = URL.createObjectURL(new Blob([JSON.stringify(data,null,2)],{type:'application/json'}));
@@ -587,9 +612,18 @@ $('run-detail').addEventListener('click',(event) => {
   if (button.id === 'print-draft') printSchedule(run,draftAudience,$('schedule-entity').value);
   if (button.dataset.downloadAudience) operation('Preparing printable schedules…',() => downloadSchedules(run,button.dataset.downloadAudience));
 });
-$('teacher-detail').addEventListener('change',(event) => { if (event.target.id === 'teacher-filter') weeklySchedule('published-schedule',published,'teacher',event.target.value); });
-$('teacher-detail').addEventListener('click',(event) => { if (event.target.closest('#print-published') && !busy) printSchedule(published,'teacher',$('teacher-filter').value); });
-$('refresh-teacher').addEventListener('click', () => operation('Reading the published local version…',async () => { await loadTeacher(); notice('Published view refreshed.'); }));
+$('teacher-detail').addEventListener('change',(event) => {
+  if (event.target.id !== 'published-entity' || !published) return;
+  publishedSelection[publishedAudience] = event.target.value;
+  weeklySchedule('published-schedule',published,publishedAudience,event.target.value);
+});
+$('teacher-detail').addEventListener('click',(event) => {
+  const button = event.target.closest('button'); if (!button || busy || !published) return;
+  if (button.dataset.publishedAudience) renderPublishedSchedule(button.dataset.publishedAudience);
+  if (button.id === 'print-published') printSchedule(published,publishedAudience,publishedSelection[publishedAudience]);
+  if (button.dataset.publishedDownload) operation('Preparing the published schedules…',() => downloadSchedules(published,button.dataset.publishedDownload));
+});
+$('refresh-teacher').addEventListener('click', () => operation('Reading the published timetable…',async () => { await loadTeacher(); notice('Published view refreshed.'); }));
 window.addEventListener('beforeunload', (event) => { if (dirty || loadFormDirty) { event.preventDefault(); event.returnValue = ''; } });
 document.addEventListener('click', (event) => {
   if (!event.target.closest('#save-school-links') || busy) return;

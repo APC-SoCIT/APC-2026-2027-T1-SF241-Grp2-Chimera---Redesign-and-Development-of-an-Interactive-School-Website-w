@@ -11,7 +11,7 @@ const viewLabels = {
   advisers:['Class advisers','Reserve time for the adviser to be with their section.'],
   checks:['Generate schedules','Check the inputs, then generate a complete draft.'],
   review:['Review schedules','Teacher and class schedules from the same saved timetable.'],
-  teacher:['Published preview','Only the published local version is shown here.'],
+  teacher:['Published timetable','View the published week by teacher or section.'],
 };
 function renderWorkspace() {
   $('current-period-label').textContent = `${data.school_year || 'School year not set'} · ${data.period || 'New period'}`;
