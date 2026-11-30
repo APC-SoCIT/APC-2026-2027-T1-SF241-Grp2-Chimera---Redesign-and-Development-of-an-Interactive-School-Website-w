@@ -1,0 +1,1325 @@
+{
+  "schema_version": 1,
+  "school_year": "2026-2027",
+  "period": "QA Gap-free acceptance 2026-11-30 LOCAL ONLY",
+  "demo": false,
+  "trial": false,
+  "confirmed": true,
+  "max_per_day": 1,
+  "rooms_enabled": true,
+  "teachers": [
+    {
+      "id": "QA-T01",
+      "name": "QA Ada Reyes",
+      "limit": 2400,
+      "elementary": false,
+      "extra_minutes": 0,
+      "availability_confirmed": true,
+      "approved_overload": 0,
+      "overload_reason": ""
+    },
+    {
+      "id": "QA-T02",
+      "name": "QA Ben Cruz",
+      "limit": 2400,
+      "elementary": false,
+      "extra_minutes": 0,
+      "availability_confirmed": true,
+      "approved_overload": 0,
+      "overload_reason": ""
+    },
+    {
+      "id": "QA-T03",
+      "name": "QA Carla Santos",
+      "limit": 2400,
+      "elementary": false,
+      "extra_minutes": 0,
+      "availability_confirmed": true,
+      "approved_overload": 0,
+      "overload_reason": ""
+    },
+    {
+      "id": "QA-T04",
+      "name": "QA Diego Ramos",
+      "limit": 2400,
+      "elementary": false,
+      "extra_minutes": 0,
+      "availability_confirmed": true,
+      "approved_overload": 0,
+      "overload_reason": ""
+    },
+    {
+      "id": "QA-T05",
+      "name": "QA Elena Torres",
+      "limit": 2400,
+      "elementary": false,
+      "extra_minutes": 0,
+      "availability_confirmed": true,
+      "approved_overload": 0,
+      "overload_reason": ""
+    },
+    {
+      "id": "QA-T06",
+      "name": "QA Felix Navarro",
+      "limit": 2400,
+      "elementary": false,
+      "extra_minutes": 0,
+      "availability_confirmed": true,
+      "approved_overload": 0,
+      "overload_reason": ""
+    },
+    {
+      "id": "QA-T07",
+      "name": "QA Grace Lim",
+      "limit": 2400,
+      "elementary": false,
+      "extra_minutes": 0,
+      "availability_confirmed": true,
+      "approved_overload": 0,
+      "overload_reason": ""
+    },
+    {
+      "id": "QA-T08",
+      "name": "QA Hana Diaz",
+      "limit": 2400,
+      "elementary": false,
+      "extra_minutes": 0,
+      "availability_confirmed": true,
+      "approved_overload": 0,
+      "overload_reason": ""
+    },
+    {
+      "id": "QA-T09",
+      "name": "QA Ivan Flores",
+      "limit": 2400,
+      "elementary": false,
+      "extra_minutes": 0,
+      "availability_confirmed": true,
+      "approved_overload": 0,
+      "overload_reason": ""
+    },
+    {
+      "id": "QA-T10",
+      "name": "QA Julia Mendoza",
+      "limit": 2400,
+      "elementary": false,
+      "extra_minutes": 0,
+      "availability_confirmed": true,
+      "approved_overload": 0,
+      "overload_reason": ""
+    },
+    {
+      "id": "QA-T11",
+      "name": "QA Ken Sison",
+      "limit": 2400,
+      "elementary": false,
+      "extra_minutes": 0,
+      "availability_confirmed": true,
+      "approved_overload": 0,
+      "overload_reason": ""
+    }
+  ],
+  "sections": [
+    {
+      "id": "QA Grade 7 A",
+      "grade": 7,
+      "strands": "",
+      "advisers": "QA-T01",
+      "room": "QA Room 7"
+    },
+    {
+      "id": "QA Grade 8 A",
+      "grade": 8,
+      "strands": "",
+      "advisers": "QA-T02",
+      "room": "QA Room 8"
+    },
+    {
+      "id": "QA Grade 9 A",
+      "grade": 9,
+      "strands": "",
+      "advisers": "QA-T03",
+      "room": "QA Room 9"
+    },
+    {
+      "id": "QA Grade 10 A",
+      "grade": 10,
+      "strands": "",
+      "advisers": "QA-T04",
+      "room": "QA Room 10"
+    },
+    {
+      "id": "QA Grade 11 A",
+      "grade": 11,
+      "strands": "STEM",
+      "advisers": "QA-T05",
+      "room": "QA Room 11"
+    },
+    {
+      "id": "QA Grade 12 A",
+      "grade": 12,
+      "strands": "STEM",
+      "advisers": "QA-T06",
+      "room": "QA Room 12"
+    }
+  ],
+  "subjects": [
+    {
+      "id": "QA Mathematics",
+      "grade": "Any",
+      "kind": "Core",
+      "strand": "",
+      "room_kind": "Classroom"
+    },
+    {
+      "id": "QA English",
+      "grade": "Any",
+      "kind": "Core",
+      "strand": "",
+      "room_kind": "Classroom"
+    },
+    {
+      "id": "QA Science",
+      "grade": "Any",
+      "kind": "Core",
+      "strand": "",
+      "room_kind": "Classroom"
+    },
+    {
+      "id": "QA Filipino",
+      "grade": "Any",
+      "kind": "Core",
+      "strand": "",
+      "room_kind": "Classroom"
+    },
+    {
+      "id": "QA Computer",
+      "grade": "Any",
+      "kind": "Core",
+      "strand": "",
+      "room_kind": "Computer"
+    },
+    {
+      "id": "QA TLE",
+      "grade": "Any",
+      "kind": "Core",
+      "strand": "",
+      "room_kind": "TLE"
+    },
+    {
+      "id": "QA Homeroom",
+      "grade": "Any",
+      "kind": "Homeroom",
+      "strand": "",
+      "room_kind": "Classroom"
+    }
+  ],
+  "requirements": [
+    {
+      "id": "REQ-6",
+      "section": "QA Grade 7 A",
+      "subject": "QA Mathematics",
+      "strand": "",
+      "n60": 3,
+      "n45": 1
+    },
+    {
+      "id": "REQ-7",
+      "section": "QA Grade 7 A",
+      "subject": "QA English",
+      "strand": "",
+      "n60": 3,
+      "n45": 1
+    },
+    {
+      "id": "REQ-8",
+      "section": "QA Grade 7 A",
+      "subject": "QA Science",
+      "strand": "",
+      "n60": 3,
+      "n45": 1
+    },
+    {
+      "id": "REQ-9",
+      "section": "QA Grade 7 A",
+      "subject": "QA Filipino",
+      "strand": "",
+      "n60": 3,
+      "n45": 1
+    },
+    {
+      "id": "REQ-10",
+      "section": "QA Grade 7 A",
+      "subject": "QA Computer",
+      "strand": "",
+      "n60": 2,
+      "n45": 0
+    },
+    {
+      "id": "REQ-11",
+      "section": "QA Grade 7 A",
+      "subject": "QA TLE",
+      "strand": "",
+      "n60": 2,
+      "n45": 0
+    },
+    {
+      "id": "REQ-12",
+      "section": "QA Grade 7 A",
+      "subject": "QA Homeroom",
+      "strand": "",
+      "n60": 0,
+      "n45": 1
+    },
+    {
+      "id": "REQ-13",
+      "section": "QA Grade 8 A",
+      "subject": "QA Mathematics",
+      "strand": "",
+      "n60": 3,
+      "n45": 1
+    },
+    {
+      "id": "REQ-14",
+      "section": "QA Grade 8 A",
+      "subject": "QA English",
+      "strand": "",
+      "n60": 3,
+      "n45": 1
+    },
+    {
+      "id": "REQ-15",
+      "section": "QA Grade 8 A",
+      "subject": "QA Science",
+      "strand": "",
+      "n60": 3,
+      "n45": 1
+    },
+    {
+      "id": "REQ-16",
+      "section": "QA Grade 8 A",
+      "subject": "QA Filipino",
+      "strand": "",
+      "n60": 3,
+      "n45": 1
+    },
+    {
+      "id": "REQ-17",
+      "section": "QA Grade 8 A",
+      "subject": "QA Computer",
+      "strand": "",
+      "n60": 2,
+      "n45": 0
+    },
+    {
+      "id": "REQ-18",
+      "section": "QA Grade 8 A",
+      "subject": "QA TLE",
+      "strand": "",
+      "n60": 2,
+      "n45": 0
+    },
+    {
+      "id": "REQ-19",
+      "section": "QA Grade 8 A",
+      "subject": "QA Homeroom",
+      "strand": "",
+      "n60": 0,
+      "n45": 1
+    },
+    {
+      "id": "REQ-20",
+      "section": "QA Grade 9 A",
+      "subject": "QA Mathematics",
+      "strand": "",
+      "n60": 3,
+      "n45": 1
+    },
+    {
+      "id": "REQ-21",
+      "section": "QA Grade 9 A",
+      "subject": "QA English",
+      "strand": "",
+      "n60": 3,
+      "n45": 1
+    },
+    {
+      "id": "REQ-22",
+      "section": "QA Grade 9 A",
+      "subject": "QA Science",
+      "strand": "",
+      "n60": 3,
+      "n45": 1
+    },
+    {
+      "id": "REQ-23",
+      "section": "QA Grade 9 A",
+      "subject": "QA Filipino",
+      "strand": "",
+      "n60": 3,
+      "n45": 1
+    },
+    {
+      "id": "REQ-24",
+      "section": "QA Grade 9 A",
+      "subject": "QA Computer",
+      "strand": "",
+      "n60": 2,
+      "n45": 0
+    },
+    {
+      "id": "REQ-25",
+      "section": "QA Grade 9 A",
+      "subject": "QA TLE",
+      "strand": "",
+      "n60": 2,
+      "n45": 0
+    },
+    {
+      "id": "REQ-26",
+      "section": "QA Grade 9 A",
+      "subject": "QA Homeroom",
+      "strand": "",
+      "n60": 0,
+      "n45": 1
+    },
+    {
+      "id": "REQ-27",
+      "section": "QA Grade 10 A",
+      "subject": "QA Mathematics",
+      "strand": "",
+      "n60": 3,
+      "n45": 1
+    },
+    {
+      "id": "REQ-28",
+      "section": "QA Grade 10 A",
+      "subject": "QA English",
+      "strand": "",
+      "n60": 3,
+      "n45": 1
+    },
+    {
+      "id": "REQ-29",
+      "section": "QA Grade 10 A",
+      "subject": "QA Science",
+      "strand": "",
+      "n60": 3,
+      "n45": 1
+    },
+    {
+      "id": "REQ-30",
+      "section": "QA Grade 10 A",
+      "subject": "QA Filipino",
+      "strand": "",
+      "n60": 3,
+      "n45": 1
+    },
+    {
+      "id": "REQ-31",
+      "section": "QA Grade 10 A",
+      "subject": "QA Computer",
+      "strand": "",
+      "n60": 2,
+      "n45": 0
+    },
+    {
+      "id": "REQ-32",
+      "section": "QA Grade 10 A",
+      "subject": "QA TLE",
+      "strand": "",
+      "n60": 2,
+      "n45": 0
+    },
+    {
+      "id": "REQ-33",
+      "section": "QA Grade 10 A",
+      "subject": "QA Homeroom",
+      "strand": "",
+      "n60": 0,
+      "n45": 1
+    },
+    {
+      "id": "REQ-34",
+      "section": "QA Grade 11 A",
+      "subject": "QA Mathematics",
+      "strand": "",
+      "n60": 3,
+      "n45": 1
+    },
+    {
+      "id": "REQ-35",
+      "section": "QA Grade 11 A",
+      "subject": "QA English",
+      "strand": "",
+      "n60": 3,
+      "n45": 1
+    },
+    {
+      "id": "REQ-36",
+      "section": "QA Grade 11 A",
+      "subject": "QA Science",
+      "strand": "",
+      "n60": 3,
+      "n45": 1
+    },
+    {
+      "id": "REQ-37",
+      "section": "QA Grade 11 A",
+      "subject": "QA Filipino",
+      "strand": "",
+      "n60": 3,
+      "n45": 1
+    },
+    {
+      "id": "REQ-38",
+      "section": "QA Grade 11 A",
+      "subject": "QA Computer",
+      "strand": "",
+      "n60": 2,
+      "n45": 0
+    },
+    {
+      "id": "REQ-39",
+      "section": "QA Grade 11 A",
+      "subject": "QA TLE",
+      "strand": "",
+      "n60": 2,
+      "n45": 0
+    },
+    {
+      "id": "REQ-40",
+      "section": "QA Grade 11 A",
+      "subject": "QA Homeroom",
+      "strand": "",
+      "n60": 0,
+      "n45": 1
+    },
+    {
+      "id": "REQ-41",
+      "section": "QA Grade 12 A",
+      "subject": "QA Mathematics",
+      "strand": "",
+      "n60": 3,
+      "n45": 1
+    },
+    {
+      "id": "REQ-42",
+      "section": "QA Grade 12 A",
+      "subject": "QA English",
+      "strand": "",
+      "n60": 3,
+      "n45": 1
+    },
+    {
+      "id": "REQ-43",
+      "section": "QA Grade 12 A",
+      "subject": "QA Science",
+      "strand": "",
+      "n60": 3,
+      "n45": 1
+    },
+    {
+      "id": "REQ-44",
+      "section": "QA Grade 12 A",
+      "subject": "QA Filipino",
+      "strand": "",
+      "n60": 3,
+      "n45": 1
+    },
+    {
+      "id": "REQ-45",
+      "section": "QA Grade 12 A",
+      "subject": "QA Computer",
+      "strand": "",
+      "n60": 2,
+      "n45": 0
+    },
+    {
+      "id": "REQ-46",
+      "section": "QA Grade 12 A",
+      "subject": "QA TLE",
+      "strand": "",
+      "n60": 2,
+      "n45": 0
+    },
+    {
+      "id": "REQ-47",
+      "section": "QA Grade 12 A",
+      "subject": "QA Homeroom",
+      "strand": "",
+      "n60": 0,
+      "n45": 1
+    }
+  ],
+  "loads": [
+    {
+      "id": "LOAD-6",
+      "section": "QA Grade 7 A",
+      "subject": "QA Mathematics",
+      "strand": "",
+      "n60": 3,
+      "n45": 1,
+      "teacher": "QA-T01"
+    },
+    {
+      "id": "LOAD-7",
+      "section": "QA Grade 7 A",
+      "subject": "QA English",
+      "strand": "",
+      "n60": 3,
+      "n45": 1,
+      "teacher": "QA-T02"
+    },
+    {
+      "id": "LOAD-8",
+      "section": "QA Grade 7 A",
+      "subject": "QA Science",
+      "strand": "",
+      "n60": 3,
+      "n45": 1,
+      "teacher": "QA-T03"
+    },
+    {
+      "id": "LOAD-9",
+      "section": "QA Grade 7 A",
+      "subject": "QA Filipino",
+      "strand": "",
+      "n60": 3,
+      "n45": 1,
+      "teacher": "QA-T04"
+    },
+    {
+      "id": "LOAD-10",
+      "section": "QA Grade 7 A",
+      "subject": "QA Computer",
+      "strand": "",
+      "n60": 2,
+      "n45": 0,
+      "teacher": "QA-T05"
+    },
+    {
+      "id": "LOAD-11",
+      "section": "QA Grade 7 A",
+      "subject": "QA TLE",
+      "strand": "",
+      "n60": 2,
+      "n45": 0,
+      "teacher": "QA-T06"
+    },
+    {
+      "id": "LOAD-12",
+      "section": "QA Grade 7 A",
+      "subject": "QA Homeroom",
+      "strand": "",
+      "n60": 0,
+      "n45": 1,
+      "teacher": "QA-T01"
+    },
+    {
+      "id": "LOAD-13",
+      "section": "QA Grade 8 A",
+      "subject": "QA Mathematics",
+      "strand": "",
+      "n60": 3,
+      "n45": 1,
+      "teacher": "QA-T01"
+    },
+    {
+      "id": "LOAD-14",
+      "section": "QA Grade 8 A",
+      "subject": "QA English",
+      "strand": "",
+      "n60": 3,
+      "n45": 1,
+      "teacher": "QA-T02"
+    },
+    {
+      "id": "LOAD-15",
+      "section": "QA Grade 8 A",
+      "subject": "QA Science",
+      "strand": "",
+      "n60": 3,
+      "n45": 1,
+      "teacher": "QA-T03"
+    },
+    {
+      "id": "LOAD-16",
+      "section": "QA Grade 8 A",
+      "subject": "QA Filipino",
+      "strand": "",
+      "n60": 3,
+      "n45": 1,
+      "teacher": "QA-T04"
+    },
+    {
+      "id": "LOAD-17",
+      "section": "QA Grade 8 A",
+      "subject": "QA Computer",
+      "strand": "",
+      "n60": 2,
+      "n45": 0,
+      "teacher": "QA-T05"
+    },
+    {
+      "id": "LOAD-18",
+      "section": "QA Grade 8 A",
+      "subject": "QA TLE",
+      "strand": "",
+      "n60": 2,
+      "n45": 0,
+      "teacher": "QA-T06"
+    },
+    {
+      "id": "LOAD-19",
+      "section": "QA Grade 8 A",
+      "subject": "QA Homeroom",
+      "strand": "",
+      "n60": 0,
+      "n45": 1,
+      "teacher": "QA-T02"
+    },
+    {
+      "id": "LOAD-20",
+      "section": "QA Grade 9 A",
+      "subject": "QA Mathematics",
+      "strand": "",
+      "n60": 3,
+      "n45": 1,
+      "teacher": "QA-T01"
+    },
+    {
+      "id": "LOAD-21",
+      "section": "QA Grade 9 A",
+      "subject": "QA English",
+      "strand": "",
+      "n60": 3,
+      "n45": 1,
+      "teacher": "QA-T02"
+    },
+    {
+      "id": "LOAD-22",
+      "section": "QA Grade 9 A",
+      "subject": "QA Science",
+      "strand": "",
+      "n60": 3,
+      "n45": 1,
+      "teacher": "QA-T03"
+    },
+    {
+      "id": "LOAD-23",
+      "section": "QA Grade 9 A",
+      "subject": "QA Filipino",
+      "strand": "",
+      "n60": 3,
+      "n45": 1,
+      "teacher": "QA-T04"
+    },
+    {
+      "id": "LOAD-24",
+      "section": "QA Grade 9 A",
+      "subject": "QA Computer",
+      "strand": "",
+      "n60": 2,
+      "n45": 0,
+      "teacher": "QA-T05"
+    },
+    {
+      "id": "LOAD-25",
+      "section": "QA Grade 9 A",
+      "subject": "QA TLE",
+      "strand": "",
+      "n60": 2,
+      "n45": 0,
+      "teacher": "QA-T06"
+    },
+    {
+      "id": "LOAD-26",
+      "section": "QA Grade 9 A",
+      "subject": "QA Homeroom",
+      "strand": "",
+      "n60": 0,
+      "n45": 1,
+      "teacher": "QA-T03"
+    },
+    {
+      "id": "LOAD-27",
+      "section": "QA Grade 10 A",
+      "subject": "QA Mathematics",
+      "strand": "",
+      "n60": 3,
+      "n45": 1,
+      "teacher": "QA-T01"
+    },
+    {
+      "id": "LOAD-28",
+      "section": "QA Grade 10 A",
+      "subject": "QA English",
+      "strand": "",
+      "n60": 3,
+      "n45": 1,
+      "teacher": "QA-T02"
+    },
+    {
+      "id": "LOAD-29",
+      "section": "QA Grade 10 A",
+      "subject": "QA Science",
+      "strand": "",
+      "n60": 3,
+      "n45": 1,
+      "teacher": "QA-T03"
+    },
+    {
+      "id": "LOAD-30",
+      "section": "QA Grade 10 A",
+      "subject": "QA Filipino",
+      "strand": "",
+      "n60": 3,
+      "n45": 1,
+      "teacher": "QA-T04"
+    },
+    {
+      "id": "LOAD-31",
+      "section": "QA Grade 10 A",
+      "subject": "QA Computer",
+      "strand": "",
+      "n60": 2,
+      "n45": 0,
+      "teacher": "QA-T05"
+    },
+    {
+      "id": "LOAD-32",
+      "section": "QA Grade 10 A",
+      "subject": "QA TLE",
+      "strand": "",
+      "n60": 2,
+      "n45": 0,
+      "teacher": "QA-T06"
+    },
+    {
+      "id": "LOAD-33",
+      "section": "QA Grade 10 A",
+      "subject": "QA Homeroom",
+      "strand": "",
+      "n60": 0,
+      "n45": 1,
+      "teacher": "QA-T04"
+    },
+    {
+      "id": "LOAD-34",
+      "section": "QA Grade 11 A",
+      "subject": "QA Mathematics",
+      "strand": "",
+      "n60": 3,
+      "n45": 1,
+      "teacher": "QA-T08"
+    },
+    {
+      "id": "LOAD-35",
+      "section": "QA Grade 11 A",
+      "subject": "QA English",
+      "strand": "",
+      "n60": 3,
+      "n45": 1,
+      "teacher": "QA-T09"
+    },
+    {
+      "id": "LOAD-36",
+      "section": "QA Grade 11 A",
+      "subject": "QA Science",
+      "strand": "",
+      "n60": 3,
+      "n45": 1,
+      "teacher": "QA-T10"
+    },
+    {
+      "id": "LOAD-37",
+      "section": "QA Grade 11 A",
+      "subject": "QA Filipino",
+      "strand": "",
+      "n60": 3,
+      "n45": 1,
+      "teacher": "QA-T11"
+    },
+    {
+      "id": "LOAD-38",
+      "section": "QA Grade 11 A",
+      "subject": "QA Computer",
+      "strand": "",
+      "n60": 2,
+      "n45": 0,
+      "teacher": "QA-T05"
+    },
+    {
+      "id": "LOAD-39",
+      "section": "QA Grade 11 A",
+      "subject": "QA TLE",
+      "strand": "",
+      "n60": 2,
+      "n45": 0,
+      "teacher": "QA-T06"
+    },
+    {
+      "id": "LOAD-40",
+      "section": "QA Grade 11 A",
+      "subject": "QA Homeroom",
+      "strand": "",
+      "n60": 0,
+      "n45": 1,
+      "teacher": "QA-T05"
+    },
+    {
+      "id": "LOAD-41",
+      "section": "QA Grade 12 A",
+      "subject": "QA Mathematics",
+      "strand": "",
+      "n60": 3,
+      "n45": 1,
+      "teacher": "QA-T08"
+    },
+    {
+      "id": "LOAD-42",
+      "section": "QA Grade 12 A",
+      "subject": "QA English",
+      "strand": "",
+      "n60": 3,
+      "n45": 1,
+      "teacher": "QA-T09"
+    },
+    {
+      "id": "LOAD-43",
+      "section": "QA Grade 12 A",
+      "subject": "QA Science",
+      "strand": "",
+      "n60": 3,
+      "n45": 1,
+      "teacher": "QA-T10"
+    },
+    {
+      "id": "LOAD-44",
+      "section": "QA Grade 12 A",
+      "subject": "QA Filipino",
+      "strand": "",
+      "n60": 3,
+      "n45": 1,
+      "teacher": "QA-T11"
+    },
+    {
+      "id": "LOAD-45",
+      "section": "QA Grade 12 A",
+      "subject": "QA Computer",
+      "strand": "",
+      "n60": 2,
+      "n45": 0,
+      "teacher": "QA-T07"
+    },
+    {
+      "id": "LOAD-46",
+      "section": "QA Grade 12 A",
+      "subject": "QA TLE",
+      "strand": "",
+      "n60": 2,
+      "n45": 0,
+      "teacher": "QA-T06"
+    },
+    {
+      "id": "LOAD-47",
+      "section": "QA Grade 12 A",
+      "subject": "QA Homeroom",
+      "strand": "",
+      "n60": 0,
+      "n45": 1,
+      "teacher": "QA-T06"
+    }
+  ],
+  "bells": [
+    {
+      "group": "11",
+      "days": "Mon-Fri",
+      "label": "Period 1",
+      "kind": "Class",
+      "start": "07:00",
+      "end": "08:00"
+    },
+    {
+      "group": "11",
+      "days": "Mon-Fri",
+      "label": "Period 2",
+      "kind": "Class",
+      "start": "08:00",
+      "end": "09:00"
+    },
+    {
+      "group": "11",
+      "days": "Mon-Fri",
+      "label": "Period 3",
+      "kind": "Class",
+      "start": "09:30",
+      "end": "10:30"
+    },
+    {
+      "group": "11",
+      "days": "Mon-Fri",
+      "label": "Period 4",
+      "kind": "Class",
+      "start": "10:30",
+      "end": "11:15"
+    },
+    {
+      "group": "11",
+      "days": "Mon-Fri",
+      "label": "Period 5",
+      "kind": "Class",
+      "start": "11:55",
+      "end": "12:55"
+    },
+    {
+      "group": "11",
+      "days": "Mon-Fri",
+      "label": "Period 6",
+      "kind": "Class",
+      "start": "12:55",
+      "end": "13:40"
+    },
+    {
+      "group": "11",
+      "days": "Mon-Fri",
+      "label": "Period 7",
+      "kind": "Class",
+      "start": "13:40",
+      "end": "14:25"
+    },
+    {
+      "group": "11",
+      "days": "Mon-Fri",
+      "label": "Period 8",
+      "kind": "Class",
+      "start": "14:25",
+      "end": "15:25"
+    },
+    {
+      "group": "7-8",
+      "days": "Mon-Fri",
+      "label": "Period 1",
+      "kind": "Class",
+      "start": "07:30",
+      "end": "08:30"
+    },
+    {
+      "group": "7-8",
+      "days": "Mon-Fri",
+      "label": "Period 2",
+      "kind": "Class",
+      "start": "08:30",
+      "end": "09:30"
+    },
+    {
+      "group": "7-8",
+      "days": "Mon-Fri",
+      "label": "Period 3",
+      "kind": "Class",
+      "start": "10:00",
+      "end": "11:00"
+    },
+    {
+      "group": "7-8",
+      "days": "Mon-Fri",
+      "label": "Period 4",
+      "kind": "Class",
+      "start": "11:00",
+      "end": "11:45"
+    },
+    {
+      "group": "7-8",
+      "days": "Mon-Fri",
+      "label": "Period 5",
+      "kind": "Class",
+      "start": "11:45",
+      "end": "12:45"
+    },
+    {
+      "group": "7-8",
+      "days": "Mon-Fri",
+      "label": "Period 6",
+      "kind": "Class",
+      "start": "12:45",
+      "end": "13:30"
+    },
+    {
+      "group": "7-8",
+      "days": "Mon-Fri",
+      "label": "Period 7",
+      "kind": "Class",
+      "start": "14:10",
+      "end": "14:55"
+    },
+    {
+      "group": "7-8",
+      "days": "Mon-Fri",
+      "label": "Period 8",
+      "kind": "Class",
+      "start": "14:55",
+      "end": "15:55"
+    },
+    {
+      "group": "9-10",
+      "days": "Mon-Fri",
+      "label": "Period 1",
+      "kind": "Class",
+      "start": "07:30",
+      "end": "08:30"
+    },
+    {
+      "group": "9-10",
+      "days": "Mon-Fri",
+      "label": "Period 2",
+      "kind": "Class",
+      "start": "08:30",
+      "end": "09:30"
+    },
+    {
+      "group": "9-10",
+      "days": "Mon-Fri",
+      "label": "Period 3",
+      "kind": "Class",
+      "start": "09:30",
+      "end": "10:30"
+    },
+    {
+      "group": "9-10",
+      "days": "Mon-Fri",
+      "label": "Period 4",
+      "kind": "Class",
+      "start": "11:00",
+      "end": "11:45"
+    },
+    {
+      "group": "9-10",
+      "days": "Mon-Fri",
+      "label": "Period 5",
+      "kind": "Class",
+      "start": "11:45",
+      "end": "12:45"
+    },
+    {
+      "group": "9-10",
+      "days": "Mon-Fri",
+      "label": "Period 6",
+      "kind": "Class",
+      "start": "13:25",
+      "end": "14:10"
+    },
+    {
+      "group": "9-10",
+      "days": "Mon-Fri",
+      "label": "Period 7",
+      "kind": "Class",
+      "start": "14:10",
+      "end": "14:55"
+    },
+    {
+      "group": "9-10",
+      "days": "Mon-Fri",
+      "label": "Period 8",
+      "kind": "Class",
+      "start": "14:55",
+      "end": "15:55"
+    },
+    {
+      "group": "12",
+      "days": "Mon-Fri",
+      "label": "Period 1",
+      "kind": "Class",
+      "start": "07:30",
+      "end": "08:30"
+    },
+    {
+      "group": "12",
+      "days": "Mon-Fri",
+      "label": "Period 2",
+      "kind": "Class",
+      "start": "09:00",
+      "end": "10:00"
+    },
+    {
+      "group": "12",
+      "days": "Mon-Fri",
+      "label": "Period 3",
+      "kind": "Class",
+      "start": "10:00",
+      "end": "11:00"
+    },
+    {
+      "group": "12",
+      "days": "Mon-Fri",
+      "label": "Period 4",
+      "kind": "Class",
+      "start": "11:00",
+      "end": "11:45"
+    },
+    {
+      "group": "12",
+      "days": "Mon-Fri",
+      "label": "Period 5",
+      "kind": "Class",
+      "start": "11:45",
+      "end": "12:45"
+    },
+    {
+      "group": "12",
+      "days": "Mon-Fri",
+      "label": "Period 6",
+      "kind": "Class",
+      "start": "12:45",
+      "end": "13:30"
+    },
+    {
+      "group": "12",
+      "days": "Mon-Fri",
+      "label": "Period 7",
+      "kind": "Class",
+      "start": "13:30",
+      "end": "14:15"
+    },
+    {
+      "group": "12",
+      "days": "Mon-Fri",
+      "label": "Period 8",
+      "kind": "Class",
+      "start": "14:55",
+      "end": "15:55"
+    }
+  ],
+  "unavailable": [
+    {
+      "teacher": "QA-T07",
+      "days": "Tue",
+      "start": "07:00",
+      "end": "08:30",
+      "reason": "QA external appointment"
+    },
+    {
+      "teacher": "QA-T03",
+      "days": "Wed",
+      "start": "14:00",
+      "end": "14:30",
+      "reason": "QA laboratory preparation"
+    }
+  ],
+  "rooms": [
+    {
+      "id": "QA Room 7",
+      "kind": "Classroom"
+    },
+    {
+      "id": "QA Room 8",
+      "kind": "Classroom"
+    },
+    {
+      "id": "QA Room 9",
+      "kind": "Classroom"
+    },
+    {
+      "id": "QA Room 10",
+      "kind": "Classroom"
+    },
+    {
+      "id": "QA Room 11",
+      "kind": "Classroom"
+    },
+    {
+      "id": "QA Room 12",
+      "kind": "Classroom"
+    },
+    {
+      "id": "QA Computer Lab",
+      "kind": "Computer"
+    },
+    {
+      "id": "QA TLE Lab",
+      "kind": "TLE"
+    }
+  ],
+  "fixed_meetings": [
+    {
+      "id": "QA fixed Computer session",
+      "load": "LOAD-10",
+      "section": "QA Grade 7 A",
+      "day": "Tue",
+      "start": "07:30",
+      "end": "08:30",
+      "room": "QA Computer Lab"
+    },
+    {
+      "id": "QA fixed TLE session",
+      "load": "LOAD-18",
+      "section": "QA Grade 8 A",
+      "day": "Tue",
+      "start": "07:30",
+      "end": "08:30",
+      "room": "QA TLE Lab"
+    }
+  ],
+  "day_plans": [
+    {
+      "group": "11",
+      "days": "Mon-Fri",
+      "arrival": "06:30",
+      "morning_end": "07:00",
+      "recess_start": "09:00",
+      "recess_end": "09:30",
+      "lunch": "yes",
+      "lunch_start": "11:15",
+      "lunch_end": "11:55",
+      "dismissal_start": "16:20",
+      "dismissal_end": "16:30"
+    },
+    {
+      "group": "7-8",
+      "days": "Mon-Fri",
+      "arrival": "07:00",
+      "morning_end": "07:30",
+      "recess_start": "09:30",
+      "recess_end": "10:00",
+      "lunch": "yes",
+      "lunch_start": "13:30",
+      "lunch_end": "14:10",
+      "dismissal_start": "16:30",
+      "dismissal_end": "16:40"
+    },
+    {
+      "group": "9-10",
+      "days": "Mon-Fri",
+      "arrival": "07:00",
+      "morning_end": "07:30",
+      "recess_start": "10:30",
+      "recess_end": "11:00",
+      "lunch": "yes",
+      "lunch_start": "12:45",
+      "lunch_end": "13:25",
+      "dismissal_start": "16:40",
+      "dismissal_end": "16:50"
+    },
+    {
+      "group": "12",
+      "days": "Mon-Fri",
+      "arrival": "07:00",
+      "morning_end": "07:30",
+      "recess_start": "08:30",
+      "recess_end": "09:00",
+      "lunch": "yes",
+      "lunch_start": "14:15",
+      "lunch_end": "14:55",
+      "dismissal_start": "16:50",
+      "dismissal_end": "17:00"
+    }
+  ],
+  "source_notes": [
+    "FICTIONAL LOCAL ACCEPTANCE DATA. No actual school teacher or curriculum is represented.",
+    "confirmed=true approves only this controlled software test, not the school\u00e2\u20ac\u2122s real inputs.",
+    "Provisional full-day examples exercise four staggered groups. School hours, workload limits and curriculum remain for school confirmation.",
+    "Current Python release rules only. No-hole/half-day/distribution revisions and the Express rewrite are excluded.",
+    "Gap-free revision: only fictional bells/day plans and the fixed Computer reservation changed. Every original weekly load, requirement, Teacher, room and unavailable-time record remains.",
+    "Confirmed by user: no vacant time between lessons; scheduled breaks and an earlier finish are allowed. Teacher free periods are allowed."
+  ]
+}

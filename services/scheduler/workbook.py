@@ -183,7 +183,7 @@ def demo_data():
         for i, (start, end) in enumerate(spans, 1):
             data['bells'].append(dict(group=g, days='Mon-Thu', label=f'Period {i}', kind='Class', start=start, end=end))
         data['bells'].append(dict(group=g, days='Fri', label='Period 1', kind='Class', start='07:00', end='07:45'))
-        data['bells'].append(dict(group=g, days='Fri', label='Period 2', kind='Class', start='08:00', end='08:45'))
+        data['bells'].append(dict(group=g, days='Fri', label='Period 2', kind='Class', start='07:45', end='08:30'))
     for sec in data['sections']:
         for i, sub in enumerate(data['subjects'], 1):
             req = dict(id=f'REQ-{len(data["requirements"]) + 1}', section=sec['id'], subject=sub['id'], strand='', n60=2, n45=1)

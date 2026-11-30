@@ -12,6 +12,7 @@ from collections import Counter, defaultdict
 from copy import deepcopy
 from rooms import prepare_rooms, is_fixed, verify_rooms
 from school_day import GROUPS, adviser_ids, prepare_school_days, school_cutoff_violations
+from class_continuity import constrain_classes, verify_classes
 
 DAYS = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat']
 _UNSPECIFIED_ACTIVITIES = object()
@@ -357,6 +358,7 @@ def validate(data):
         for a, b in zip(ordered, ordered[1:]):
             if overlap(a, b):
                 issue('BELL_OVERLAP', f'{g} {day}: {a.get("label")} overlaps {b.get("label")} (including breaks).', 'bells', b)
+    breaks = [s for s in slots if s['kind'] != 'Class']
     slots = [s for s in slots if s['kind'] == 'Class']
     for g in {s['group'] for s in model['sections']}:
         if not any(s['group'] == g for s in slots):
@@ -364,7 +366,7 @@ def validate(data):
     for teacher in model['teachers']:
         if teacher['elementary'] and not secondary_first and not any(b['teacher'] == teacher['id'] for b in blocks):
             issue('EXTERNAL_TIMES', f'{teacher["name"]}: enter all fixed elementary class times.', 'unavailable')
-    model.update(teacher_map=teachers, section_map=sections, subject_map=subjects, slots=slots, blocks=blocks)
+    model.update(teacher_map=teachers, section_map=sections, subject_map=subjects, slots=slots, breaks=breaks, blocks=blocks)
     prepare_school_days(data, model, issue, days, minute, overlap)
     if report['errors']:
         return report, None
@@ -408,7 +410,7 @@ def validate(data):
         issue('TRIAL', 'TRIAL ONLY: provisional times, curriculum choices and workload allowances are not school approval. This scenario cannot be published.', warning=True)
     if secondary_first:
         issue('ELEMENTARY_DEFERRED', 'Trial assumption: elementary is scheduled after JHS/SHS and must respect occupied times. Elementary timetable feasibility has not been established; its weekly teaching minutes still count toward workload.', warning=True)
-    issue('SCOPE', 'Checks cover supplied curriculum, teacher/section/strand overlap, bell times, availability and workload. Room checks are optional and must be enabled with school room data. Travel time, qualifications and student elective overlaps are not modeled.', warning=True)
+    issue('SCOPE', 'Checks cover supplied curriculum, teacher/section/strand overlap, gap-free class days, bell times, availability and workload. Only scheduled breaks may separate lessons; earlier finishes and Teacher free periods are allowed. Room checks are optional and must be enabled with school room data. Travel time, qualifications and student elective overlaps are not modeled.', warning=True)
     model['choices'] = choices
     if not report['errors']:
         prepare_rooms(data, model, issue, minute, overlap, meeting_teachers, cohort_ids)
@@ -483,9 +485,12 @@ def solve(data, time_limit=10):
             covering = [v for s, v in values if s['start'] <= start < s['end']]
             if len(covering) > 1:
                 cp.add_at_most_one(covering)
+    balance_terms = constrain_classes(cp, model, section_day)
     solver = cp_model.CpSolver()
-    if data.get('spread_lessons'):
-        cp.minimize(sum(repeat_terms))
+    # Prefer reasonably even teaching days without inventing a minimum load.
+    # Requested repeat avoidance has priority; continuity remains mandatory.
+    repeat_weight = 1 + 1440 * len(section_day)
+    cp.minimize(sum(repeat_terms)*repeat_weight + sum(balance_terms))
     solver.parameters.max_time_in_seconds = max(0, min(float(time_limit), 300))
     search_model = cp
     large = len(model['loads']) >= 100
@@ -511,12 +516,15 @@ def solve(data, time_limit=10):
             result.update(status='VERIFICATION_FAILED', entries=[], explanation=problems)
         else:
             result['verified'] = True
+            result['class_continuity'] = dict(internal_gaps=0, early_finish_allowed=True, configured_start_preserved=True)
+            result['class_day_balance'] = dict(total_day_range_minutes=sum(solver.value(v) for v in balance_terms),
+                                              optimal=status == cp_model.OPTIMAL)
             result['activities'] = schedule_activities(model, result['entries'])
             if data.get('spread_lessons'):
                 daily_counts = Counter((e['load'],e['day']) for e in result['entries'])
                 result['quality'] = dict(objective='Reduce extra meetings of the same class on one day',
                     extra_same_day_meetings=sum(max(0,n-1) for n in daily_counts.values()),
-                    best_bound=round(solver.best_objective_bound,3),optimal=status==cp_model.OPTIMAL)
+                    best_bound=int(solver.best_objective_bound // repeat_weight),optimal=status==cp_model.OPTIMAL)
     elif status == cp_model.INFEASIBLE:
         core = [] if large else solver.sufficient_assumptions_for_infeasibility()
         result['explanation'] = [
@@ -524,7 +532,8 @@ def solve(data, time_limit=10):
             for i in core if i in assumptions]
         result['message'] = ('No complete schedule satisfies the current rules. ' +
                              ('The listed classes form a sufficient conflict set, not necessarily the smallest one. ' if core else 'No smaller conflict set was extracted for this run. ') +
-                             'Review teacher availability, section counts, periods and daily limits; then revise inputs and regenerate.')
+                             'Review teacher availability, section counts, periods, daily limits and gap-free class blocks; then revise inputs and regenerate. '
+                             'No required lessons were removed and the no-gap rule was not relaxed.')
     elif status == cp_model.UNKNOWN:
         result['message'] = 'The time limit ended without a schedule or proof of impossibility. No classes have been dropped. Retry with more time or review the inputs.'
     else:
@@ -594,6 +603,7 @@ def verify(data, entries, activities=_UNSPECIFIED_ACTIVITIES, *, require_workloa
                 if ca & cb:
                     errors.append(f'Section/strand double booking: {a["section"]}.')
     errors.extend(verify_rooms(model, checked, overlap))
+    errors.extend(verify_classes(model, checked, cohort_ids))
     if activities is not _UNSPECIFIED_ACTIVITIES and activities != schedule_activities(model, checked):
         errors.append('School-day activities or adviser duties changed.')
     return errors

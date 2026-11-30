@@ -119,7 +119,8 @@ it('filters the same frozen publication by every teacher or section without modi
   expect((document.getElementById('period') as HTMLInputElement).value).toBe(data.period);
 });
 
-it.each([null,{...publishedVersion,status:'draft'}, {...publishedVersion,result:{...publishedVersion.result,verified:false}}])(
+it.each([null,{...publishedVersion,status:'draft'}, {...publishedVersion,result:{...publishedVersion.result,verified:false}},
+  {...publishedVersion,policy_errors:['Class gap: Class One on Mon, 08:00–09:00.']}])(
   'never substitutes a draft or unverifiable result for the published timetable (%j)',async(value)=>{
     await openPublishedFixture(value);
     const pane=document.getElementById('teacher-detail')!;
