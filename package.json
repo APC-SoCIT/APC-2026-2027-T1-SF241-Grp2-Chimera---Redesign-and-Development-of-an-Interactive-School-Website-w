@@ -24,6 +24,7 @@
     "ipaddr.js": "^2.5.0",
     "multer": "^2.4.0",
     "nodemailer": "^7.0.13",
+    "pdfjs-dist": "6.5.438",
     "pg": "^8.23.1",
     "vue": "^3.5.0",
     "vue-router": "^4.5.0"
