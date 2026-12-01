@@ -150,11 +150,20 @@ class Store:
         if not row:
             raise ValueError('Schedule version not found.')
         snapshot = json.loads(row['snapshot'])
+        result = json.loads(row['result'])
+        policy_errors = [v['message'] for v in school_cutoff_violations(snapshot, minute)]
+        # Apply current rules to drafts. An approved publication is shared with
+        # the Teacher portal and stays active until its replacement is published.
+        if row['status'] == 'draft' and result.get('verified'):
+            if isinstance(result.get('entries'), list):
+                policy_errors.extend(verify(snapshot, result['entries'], result.get('activities', [])))
+            else:
+                policy_errors.append('The saved result contains invalid meeting data.')
         return dict(id=row['id'], workspace=row['workspace'], status=row['status'],
                     created=row['created'], reviewer=row['reviewer'], published=row['published'],
                     generated_by=row['generated_by'], published_by=row['published_by'],
-                    snapshot=snapshot, result=json.loads(row['result']),
-                    policy_errors=[v['message'] for v in school_cutoff_violations(snapshot, minute)])
+                    snapshot=snapshot, result=result,
+                    policy_errors=policy_errors)
 
     def publish(self, run_id, reviewer, actor=None, role=None):
         if not isinstance(reviewer, str) or not reviewer.strip():
@@ -269,7 +278,7 @@ def make_handler(store, gateway_secret=None, hosted=False):
             elif url.path == '/api/health':
                 self.respond({'status': 'ready', 'service': 'scheduler', **(store.health() if hosted else {})})
             elif url.path == '/api/catalog':
-                self.respond(store.catalog())
+                self.respond({**store.catalog(), 'class_continuity': True})
             elif url.path == '/api/workspaces':
                 self.respond(store.workspaces())
             elif url.path == '/api/workspace':
@@ -290,7 +299,7 @@ def make_handler(store, gateway_secret=None, hosted=False):
                 run = store.run(key)
                 if args.get('format') == ['csv']:
                     if run['policy_errors']:
-                        raise ValueError('This historical result exceeds the confirmed 5:00 PM cutoff. Generate a new schedule from corrected inputs.')
+                        raise ValueError(f"This schedule fails a scheduling rule: {run['policy_errors'][0]}")
                     stream = io.StringIO(newline='')
                     writer = csv.writer(stream)
                     fields = ['load', 'teacher', 'subject', 'section', 'strand', 'day', 'start', 'end']

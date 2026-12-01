@@ -38,6 +38,8 @@ it('runs coordinator save, generation, immutable read and export through the rea
   const get=(path:string)=>request(app).get('/api/scheduler').query({path}).set('Authorization','Bearer synthetic-session');
   const post=(path:string,payload:unknown)=>request(app).post('/api/scheduler').query({path}).set('Authorization','Bearer synthetic-session').send(payload);
   await get('/api/health').expect(200,{status:'ready',service:'scheduler'});
+  const catalog=await get('/api/catalog').expect(200);
+  expect(catalog.body.class_continuity).toBe(true);
   const demo=await get('/api/demo').expect(200);
   const saved=await post('/api/save',{data:demo.body}).expect(200);
   const run=await post('/api/generate',{...saved.body,seconds:3}).expect(200);

@@ -120,10 +120,16 @@ class SchoolDayTests(unittest.TestCase):
             for row in rows: row.update(n60=1,n45=0)
         d['unavailable']=[]
         d['bells']=[dict(group=g,days='Tue',label='Class',kind='Class',start=a,end=b) for g,a,b in [('7-8','08:00','09:00'),('9-10','09:00','10:00'),('9-10','10:00','11:00')]]
+        # Grade 9 starts with another required lesson while this adviser is busy;
+        # pupils no longer wait through an empty first period under the no-gap rule.
+        d['teachers'].append({**d['teachers'][1],'id':'T03','name':'Other subject teacher'})
+        d['subjects'].append(dict(id='Grade 9 subject',grade=9,kind='Core',strand=''))
+        extra=dict(id='R-extra',section='G9 Demo B',subject='Grade 9 subject',strand='',n60=1,n45=0)
+        d['requirements'].append(extra);d['loads'].append({**extra,'teacher':'T03'})
         d['day_plans'][0].update(recess_start='09:00',recess_end='09:20')
         d['day_plans'][1].update(recess_start='11:00',recess_end='11:20')
         r=solve(d); self.assertTrue(r.get('verified'),r)
-        self.assertEqual(600,next(e['start'] for e in r['entries'] if e['section']=='G9 Demo B'))
+        self.assertEqual(600,next(e['start'] for e in r['entries'] if e['section']=='G9 Demo B' and e['subject']=='Demo Mathematics'))
         d['bells'].pop()
         self.assertIn('CLASS_CAPACITY',self.codes(d))
 
@@ -138,6 +144,9 @@ class SchoolDayTests(unittest.TestCase):
         d['requirements']=[dict(id='R1',section='G7 Demo A',subject='HR',strand='',n60=1,n45=0),dict(id='R2',section='G9 Demo B',subject='Math',strand='',n60=1,n45=0)]
         d['loads']=[{**r,'teacher':t} for r,t in zip(d['requirements'],['T01','T02'])]
         d['bells']=[dict(group=g,days='Tue',label='P1',kind='Class',start=a,end=b) for g,a,b in [('7-8','08:00','09:00'),('9-10','08:00','09:00'),('9-10','09:00','10:00')]]
+        d['subjects'].append(dict(id='Grade 9 subject',grade=9,kind='Core',strand=''))
+        extra=dict(id='R3',section='G9 Demo B',subject='Grade 9 subject',strand='',n60=1,n45=0)
+        d['requirements'].append(extra);d['loads'].append({**extra,'teacher':'T03'})
         r=solve(d);self.assertTrue(r.get('verified'),r)
         self.assertEqual(540,next(e['start'] for e in r['entries'] if e['subject']=='Math'))
         self.assertEqual('T02',next(a['advisers'] for a in r['activities'] if a['kind']=='Homeroom supervision'))

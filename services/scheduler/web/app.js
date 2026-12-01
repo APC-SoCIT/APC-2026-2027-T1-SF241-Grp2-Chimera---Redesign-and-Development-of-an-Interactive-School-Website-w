@@ -312,6 +312,10 @@ function weeklySchedule(target, version, type, id) {
   $(target).innerHTML = SNCSTimetable.html(version,type,id);
   SNCSTimetable.hydrate($(target));
 }
+async function refreshCatalog() {
+  schoolCatalog = await request('/api/catalog');
+  $('class-continuity-rule').hidden = schoolCatalog.class_continuity !== true;
+}
 function audienceOptions(version,type) {
   return SNCSTimetable.entities(version,type).map(r => `<option value="${esc(r.id)}">${esc(r.name)}</option>`).join('');
 }
@@ -357,8 +361,8 @@ function renderRun() {
   const result = run.result, policyErrors = run.policy_errors || [], good = !!result.verified && !policyErrors.length;
   $('run-detail').innerHTML = `<div class="report-title"><h3 class="${good ? 'status-good' : 'status-bad'}">${good ? (run.snapshot.trial ? 'Trial timetable · provisional inputs' : 'Complete timetable · checks passed') : esc(result.status.replaceAll('_',' '))}</h3><span class="pill">${esc(run.status.toUpperCase())}</span></div><p>${esc(run.snapshot.school_year)} · ${esc(run.snapshot.period)}${run.snapshot.trial ? ' · PROVISIONAL TRIAL — NOT SCHOOL-APPROVED' : run.snapshot.demo ? ' · DEMO ONLY' : ''} · ${result.entries.length} meetings${result.seconds !== undefined ? ` · ${result.seconds}s search` : ''}</p>${good ? `<p>One timetable, two views. All supplied required meetings are placed. Teacher and section/strand overlap, bell times and availability checks passed. ${run.snapshot.rooms_enabled ? 'Room checks passed. Other school rules still require review.' : 'Room checks were not enabled; other school rules still require review.'}</p>` : `<p>${esc(result.message || 'Correct the input errors and generate again.')}</p>`}${(result.explanation || []).map((e) => `<div class="issue">${esc(e)}</div>`).join('')}${!good && result.report?.errors.length ? `<div id="failed-report"></div>` : ''}${good ? `<div class="schedule-browser"><div class="schedule-tabs" aria-label="Schedule audience"><button class="secondary" data-audience="section" aria-pressed="true">Class schedules</button><button class="secondary" data-audience="teacher" aria-pressed="false">Teacher schedules</button></div><div class="schedule-controls"><label><span id="schedule-entity-label">Section</span><select id="schedule-entity"></select></label><button class="secondary" id="print-draft">Print / save this schedule as PDF</button></div><p class="muted">Choose any teacher or section. Both views use the same saved version.</p><div id="draft-schedule"></div><div class="schedule-downloads"><button class="secondary" data-download-audience="teacher">Download all teacher schedules</button><button class="secondary" data-download-audience="section">Download all class schedules</button></div></div>${snapshotLoads(run)}<div class="exports"><a href="/api/export?id=${run.id}&format=csv">Download meetings CSV</a><a href="/api/export?id=${run.id}">Download version & inputs</a></div><div class="publish-row"><label>Coordinator / reviewer<input id="reviewer" placeholder="Name for the local review record" maxlength="180"></label><button id="publish" class="primary">Publish locally</button></div><p class="muted" id="publish-help"></p>` : ''}`;
   if (policyErrors.length) {
-    $('run-detail').querySelector('h3').textContent = 'Historical result exceeds 5:00 PM cutoff';
-    $('run-detail').insertAdjacentHTML('afterbegin',`<div class="issue"><strong>Withdrawn from current review.</strong> This historical result used hours the school does not allow. Open the corrected 5:00 PM period instead.</div>${policyErrors.map(e => `<div class="issue">${esc(e)}</div>`).join('')}`);
+    $('run-detail').querySelector('h3').textContent = 'Historical result fails current scheduling rules';
+    $('run-detail').insertAdjacentHTML('afterbegin',`<div class="issue"><strong>Withdrawn from current review.</strong> This saved result does not meet the current scheduling rules. Correct the inputs and generate a new draft.</div>${policyErrors.map(e => `<div class="issue">${esc(e)}</div>`).join('')}`);
   }
   if (good) {
     $('run-detail').querySelector('.schedule-browser').insertAdjacentHTML('beforebegin',trialNotes(run));
@@ -408,7 +412,7 @@ async function loadTeacher() {
     const version = await request('/api/published?id=' + encodeURIComponent(requestedWorkspace));
     if (requestedWorkspace !== workspaceId) return;
     if (!version) { published = null; $('teacher-detail').innerHTML = '<p>No timetable is published for this period. Drafts stay in Review schedules.</p>'; return; }
-    if (version.status !== 'published' || !version.result?.verified) throw new Error('The current published timetable could not be verified. Refresh or contact the coordinator.');
+    if (version.status !== 'published' || !version.result?.verified || version.policy_errors?.length) throw new Error('The current published timetable could not be verified. Refresh or contact the coordinator.');
     if (version.id !== published?.id) publishedSelection = {teacher:'',section:''};
     published = version;
     renderPublishedSchedule();
@@ -532,7 +536,7 @@ $('rooms-enabled').addEventListener('change', () => { data.rooms_enabled = $('ro
 $('save').addEventListener('click', () => operation('Saving inputs on this computer…',async () => { await saveInputs(); notice('Inputs saved locally. The published timetable has not changed.'); }));
 $('demo').addEventListener('click', () => { if (!discardOkay()) return; operation('Loading the fictional example…',async () => {
   const example = await request('/api/demo');
-  schoolCatalog = await request('/api/catalog');
+  await refreshCatalog();
   const periods = await request('/api/workspaces');
   const existing = periods.find(w => w.school_year === example.school_year && w.period === example.period);
   if (existing) { const w = await request('/api/workspace?id=' + existing.id); setData(w.data,w.id,w.revision); }
@@ -630,7 +634,7 @@ document.addEventListener('click', (event) => {
   const links = Object.fromEntries([...document.querySelectorAll('[data-account-link]')].map(select => [data.teachers[Number(select.dataset.accountLink)].id, select.value]));
   operation('Saving school account links…', async () => {
     const saved = await request('/api/school-links', {data, revision, links});
-    schoolCatalog = await request('/api/catalog');
+    await refreshCatalog();
     setData(saved.data, saved.id, saved.revision);
     await refreshWorkspaces();
     notice('Period and account links saved. Confirm the inputs and generate a fresh draft before publication.');
@@ -638,7 +642,7 @@ document.addEventListener('click', (event) => {
 });
 initWorkspace();
 operation('Opening the scheduling workspace…',async () => {
-  schoolCatalog = await request('/api/catalog');
+  await refreshCatalog();
   if (schoolCatalog.hosted) {
     $('save').textContent = 'Save inputs to school database';
     const longest = $('seconds').querySelector('option[value="300"]');
