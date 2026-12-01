@@ -312,6 +312,10 @@ function weeklySchedule(target, version, type, id) {
   $(target).innerHTML = SNCSTimetable.html(version,type,id);
   SNCSTimetable.hydrate($(target));
 }
+async function refreshCatalog() {
+  schoolCatalog = await request('/api/catalog');
+  $('class-continuity-rule').hidden = schoolCatalog.class_continuity !== true;
+}
 function audienceOptions(version,type) {
   return SNCSTimetable.entities(version,type).map(r => `<option value="${esc(r.id)}">${esc(r.name)}</option>`).join('');
 }
@@ -532,7 +536,7 @@ $('rooms-enabled').addEventListener('change', () => { data.rooms_enabled = $('ro
 $('save').addEventListener('click', () => operation('Saving inputs on this computer…',async () => { await saveInputs(); notice('Inputs saved locally. The published timetable has not changed.'); }));
 $('demo').addEventListener('click', () => { if (!discardOkay()) return; operation('Loading the fictional example…',async () => {
   const example = await request('/api/demo');
-  schoolCatalog = await request('/api/catalog');
+  await refreshCatalog();
   const periods = await request('/api/workspaces');
   const existing = periods.find(w => w.school_year === example.school_year && w.period === example.period);
   if (existing) { const w = await request('/api/workspace?id=' + existing.id); setData(w.data,w.id,w.revision); }
@@ -630,7 +634,7 @@ document.addEventListener('click', (event) => {
   const links = Object.fromEntries([...document.querySelectorAll('[data-account-link]')].map(select => [data.teachers[Number(select.dataset.accountLink)].id, select.value]));
   operation('Saving school account links…', async () => {
     const saved = await request('/api/school-links', {data, revision, links});
-    schoolCatalog = await request('/api/catalog');
+    await refreshCatalog();
     setData(saved.data, saved.id, saved.revision);
     await refreshWorkspaces();
     notice('Period and account links saved. Confirm the inputs and generate a fresh draft before publication.');
@@ -638,7 +642,7 @@ document.addEventListener('click', (event) => {
 });
 initWorkspace();
 operation('Opening the scheduling workspace…',async () => {
-  schoolCatalog = await request('/api/catalog');
+  await refreshCatalog();
   if (schoolCatalog.hosted) {
     $('save').textContent = 'Save inputs to school database';
     const longest = $('seconds').querySelector('option[value="300"]');

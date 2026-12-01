@@ -9,7 +9,9 @@ The user rejected the previous fictional sample because it had vacant periods be
 - Earlier teaching finishes and Teacher free periods are allowed. No extra subjects or filler lessons are invented.
 - The weekly curriculum, Teacher assignments, room/fixed-meeting rules, availability and 17:00 cutoff remain hard requirements. If they cannot all be met, generation fails or reports an inconclusive search rather than dropping demand.
 
-The solver enforces one occupied class block per cohort/day. The plain-Python verifier independently scans actual clock intervals and rechecks on publication and saved-version reads. A stale historical result with holes is flagged and withheld from the Coordinator's current published view. The UI also refuses a publication carrying policy errors.
+The solver enforces one occupied class block per cohort/day. The plain-Python verifier independently scans actual clock intervals and rechecks saved drafts and every publication request. Existing published versions remain visible in both portals until a replacement is published. Older drafts with gaps must be regenerated before publication.
+
+The website displays the class-continuity rule when the connected Python scheduler reports support through its catalog. This lets the website and Python service roll out independently. Verify the rule on the hosted scheduler with a forced-gap input after releasing both builds.
 
 Teaching-day balance is a preference after the hard constraints, without inventing an approved minimum daily workload. The returned feasible timetable is complete, but its balance is not proven optimal within the search limit.
 

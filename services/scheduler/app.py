@@ -152,7 +152,9 @@ class Store:
         snapshot = json.loads(row['snapshot'])
         result = json.loads(row['result'])
         policy_errors = [v['message'] for v in school_cutoff_violations(snapshot, minute)]
-        if result.get('verified'):
+        # Apply current rules to drafts. An approved publication is shared with
+        # the Teacher portal and stays active until its replacement is published.
+        if row['status'] == 'draft' and result.get('verified'):
             if isinstance(result.get('entries'), list):
                 policy_errors.extend(verify(snapshot, result['entries'], result.get('activities', [])))
             else:
@@ -276,7 +278,7 @@ def make_handler(store, gateway_secret=None, hosted=False):
             elif url.path == '/api/health':
                 self.respond({'status': 'ready', 'service': 'scheduler', **(store.health() if hosted else {})})
             elif url.path == '/api/catalog':
-                self.respond(store.catalog())
+                self.respond({**store.catalog(), 'class_continuity': True})
             elif url.path == '/api/workspaces':
                 self.respond(store.workspaces())
             elif url.path == '/api/workspace':
@@ -297,7 +299,7 @@ def make_handler(store, gateway_secret=None, hosted=False):
                 run = store.run(key)
                 if args.get('format') == ['csv']:
                     if run['policy_errors']:
-                        raise ValueError('This historical result exceeds the confirmed 5:00 PM cutoff. Generate a new schedule from corrected inputs.')
+                        raise ValueError(f"This schedule fails a scheduling rule: {run['policy_errors'][0]}")
                     stream = io.StringIO(newline='')
                     writer = csv.writer(stream)
                     fields = ['load', 'teacher', 'subject', 'section', 'strand', 'day', 'start', 'end']

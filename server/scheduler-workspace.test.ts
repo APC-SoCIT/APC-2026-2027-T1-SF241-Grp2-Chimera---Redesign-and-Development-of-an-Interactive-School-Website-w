@@ -20,14 +20,16 @@ const run = {
 afterEach(() => { vi.unstubAllGlobals(); document.body.innerHTML=''; });
 
 it.each([
-  {hosted:true,enabled:false,demo:true}, {hosted:false,enabled:true,demo:true},
-  {hosted:true,enabled:true,demo:true}, {hosted:true,enabled:true,demo:false},
-])('initializes saved data and publication prerequisites (%j)',async({hosted,enabled,demo})=>{
+  {hosted:true,enabled:false,demo:true}, {hosted:false,enabled:true,demo:true,classContinuity:true},
+  {hosted:true,enabled:true,demo:true,classContinuity:false}, {hosted:true,enabled:true,demo:false,classContinuity:true},
+])('initializes saved data, publication prerequisites and scheduling rules (%j)',async({hosted,enabled,demo,classContinuity})=>{
   const inputs = {...structuredClone(data),demo};
   const version = {...run,snapshot:inputs};
   document.documentElement.innerHTML = readFileSync(web+'index.html','utf8');
+  const continuityRule = document.getElementById('class-continuity-rule')!;
+  expect(continuityRule.hidden).toBe(true);
   const api = vi.fn(async(path:string) => {
-    const value = path==='/api/catalog' ? {hosted,can_publish:enabled,terms:[],teachers:[],accounts:[{id:7,full_name:'School Teacher'}]} :
+    const value = path==='/api/catalog' ? {hosted,can_publish:enabled,class_continuity:classContinuity,terms:[],teachers:[],accounts:[{id:7,full_name:'School Teacher'}]} :
       path==='/api/workspaces' ? [{id:'period',revision:'rev',school_year:data.school_year,period:data.period}] :
       path.startsWith('/api/workspace?') ? {id:'period',revision:'rev',data:inputs} :
       path.startsWith('/api/runs?') ? [{id:run.id,created:'2026-11-29T00:00:00Z',status:'draft',solver:'OPTIMAL'}] :
@@ -39,6 +41,7 @@ it.each([
   window.eval(['timetable.js','workspace.js','app.js'].map(f=>readFileSync(web+f,'utf8')).join('\n'));
   await vi.waitFor(()=>expect(document.querySelector('#saved-period option[value="period"]')).not.toBeNull());
   expect(api.mock.calls[0][0]).toBe('/api/catalog');
+  expect(continuityRule.hidden).toBe(classContinuity !== true);
   expect(document.querySelector('#seconds option:last-child')?.getAttribute('value')).toBe(hosted?'240':'300');
   expect(document.getElementById('save-state')?.textContent).toBe(hosted?'Saved to school database':'Saved on this computer');
   (document.querySelector('[data-table="teachers"]') as HTMLButtonElement).click();

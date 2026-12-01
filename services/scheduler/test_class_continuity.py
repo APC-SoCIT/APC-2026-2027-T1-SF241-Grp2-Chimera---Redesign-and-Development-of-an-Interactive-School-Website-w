@@ -163,19 +163,22 @@ class ContinuityTests(unittest.TestCase):
                 store.publish(bad['id'], 'QA reviewer')
             self.assertEqual(first['id'], store.published(w['id'])['id'])
 
-    def test_historical_publication_with_a_hole_is_flagged_not_erased(self):
+    def test_existing_publication_stays_visible_after_the_rule_changes(self):
         d = fixture()
         with tempfile.TemporaryDirectory() as folder:
             store = Store(Path(folder) / 'test.sqlite')
             w = store.save(d, None)
             run = store.generate(w['id'], w['revision'], 3)
-            result = run['result']; result['entries'] = gap_entries(d)
+            result = run['result']
+            result['entries'] = gap_entries(d)
+            del result['class_continuity']
+            del result['class_day_balance']
             with store.connect() as db:
                 db.execute("UPDATE runs SET status='published',result=? WHERE id=?", (json.dumps(result), run['id']))
             history = store.run(run['id'])
             self.assertEqual('published', history['status'])
-            self.assertTrue(history['policy_errors'])
-            self.assertIsNone(store.published(w['id']))
+            self.assertEqual([], history['policy_errors'])
+            self.assertEqual(history, store.published(w['id']))
 
 
 if __name__ == '__main__':
