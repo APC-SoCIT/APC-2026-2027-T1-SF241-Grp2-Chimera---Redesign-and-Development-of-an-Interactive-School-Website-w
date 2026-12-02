@@ -19,8 +19,12 @@ describe('enrollment applicant workflow', () => {
   }
   async function fill() {
     for (const [key, value] of Object.entries(validApplication)) {
-      if (key !== 'schoolYear') await wrapper.get(`#${key}`).setValue(value);
+      if (key !== 'schoolYear' && key !== 'address') await wrapper.get(`#${key}`).setValue(value);
     }
+    await wrapper.get('#address-region').setValue('1300000000');
+    await wrapper.get('#address-city').setValue('1381500000');
+    await wrapper.get('#address-barangay').setValue('1381500002');
+    await wrapper.get('#address-line').setValue(validApplication.address);
   }
   it('shows closed enrollment without rendering a submit form', async () => {
     fetchMock.mockResolvedValueOnce({ ok: true, json: async () => ({ status: 'closed', schoolYear: '', periodId: null, siteKey: 'test' }) });
@@ -60,6 +64,52 @@ describe('enrollment applicant workflow', () => {
     expect(wrapper.text()).toContain('Review your application');
     await wrapper.get('.button-edit').trigger('click');
     expect((wrapper.get('#firstName').element as HTMLInputElement).value).toBe('Test');
+    expect((wrapper.get('#address-barangay').element as HTMLSelectElement).value).toBe('1381500002');
+  });
+  it('filters Philippine addresses and clears descendants when parents change', async () => {
+    await render();
+    const region = wrapper.get('#address-region');
+    const city = wrapper.get('#address-city');
+    const barangay = wrapper.get('#address-barangay');
+    expect(city.attributes('disabled')).toBeDefined();
+    await region.setValue('1300000000');
+    expect(wrapper.find('#address-province').exists()).toBe(false);
+    expect(city.findAll('option')).toHaveLength(18);
+    expect(city.text()).toContain('Pateros');
+    expect(city.text()).not.toContain('Bacoor');
+    await city.setValue('1381500000');
+    expect(barangay.text()).toContain('Cembo');
+    await barangay.setValue('1381500002');
+    await city.setValue('1381701000');
+    expect((barangay.element as HTMLSelectElement).value).toBe('');
+    expect(barangay.text()).not.toContain('Cembo');
+    await region.setValue('0400000000');
+    expect(city.attributes('disabled')).toBeDefined();
+    expect(barangay.attributes('disabled')).toBeDefined();
+    const province = wrapper.get('#address-province');
+    await province.setValue('0402100000');
+    expect(city.text()).toContain('City of Bacoor');
+    expect(city.text()).not.toContain('Taguig');
+    await city.setValue('0402103000');
+    await barangay.setValue('0402103076');
+    await province.setValue('0403400000');
+    expect((city.element as HTMLSelectElement).value).toBe('');
+    expect(barangay.attributes('disabled')).toBeDefined();
+    await province.setValue('no-province');
+    expect(city.text()).toContain('City of Lucena');
+  });
+  it('requires a custom occupation when Other is selected and lets it be cleared', async () => {
+    await render(); await fill();
+    const occupation = wrapper.get('#guardianOccupation');
+    await occupation.setValue('other');
+    await wrapper.get('form').trigger('submit');
+    expect(wrapper.get('#guardianOccupation-help').text()).toContain('Enter the occupation');
+    await wrapper.get('#guardianOccupation-other').setValue('Craftsperson');
+    await wrapper.get('form').trigger('submit');
+    expect(wrapper.text()).toContain('Craftsperson');
+    await wrapper.get('.button-edit').trigger('click');
+    await wrapper.get('#guardianOccupation').setValue('');
+    expect(wrapper.find('#guardianOccupation-other').exists()).toBe(false);
   });
   it('enforces contact limits and shows errors on blur, then clears them when corrected', async () => {
     await render();
@@ -84,14 +134,17 @@ describe('enrollment applicant workflow', () => {
     await render();
     expect(wrapper.get('#firstName').attributes('maxlength')).toBe('100');
     expect(wrapper.get('#guardianFullName').attributes('maxlength')).toBe('150');
-    expect(wrapper.get('#address').attributes('maxlength')).toBe('1000');
-    for (const [key, value] of [['firstName', 'Test123'], ['parentEmail', 'a@-example.com'], ['address', '---']]) {
+    await wrapper.get('#address-region').setValue('outside-philippines');
+    expect(wrapper.get('#address-line').attributes('maxlength')).toBe('1000');
+    for (const [key, value] of [['firstName', 'Test123'], ['parentEmail', 'a@-example.com'], ['address-line', '---']]) {
       await wrapper.get(`#${key}`).setValue(value); await wrapper.get(`#${key}`).trigger('blur');
       expect(wrapper.get(`#${key}`).attributes('aria-invalid')).toBe('true');
     }
   });
   it('submits only after review, confirmation and CAPTCHA, then shows saved receipt', async () => {
-    await render(); await fill(); await wrapper.get('form').trigger('submit'); await flushPromises();
+    await render(); await fill();
+    await wrapper.get('#guardianOccupation').setValue('Teacher');
+    await wrapper.get('form').trigger('submit'); await flushPromises();
     expect(wrapper.get('button[type=submit]').attributes('disabled')).toBeDefined();
     await wrapper.get('#confirmation').setValue(true);
     expect(wrapper.get('button[type=submit]').attributes('disabled')).toBeDefined();
@@ -102,6 +155,9 @@ describe('enrollment applicant workflow', () => {
     expect(wrapper.text()).toContain('SNCS-TEST-RECEIPT'); expect(wrapper.text()).toContain('Pending'); expect(wrapper.find('form').exists()).toBe(false);
     const payload = JSON.parse(fetchMock.mock.calls[1][1].body.get('application'));
     expect(payload.privacyConsent).toBe(true); expect(payload.periodId).toBe('1');
+    expect(payload.address).toBe('Test address, Bagumbayan, City of Taguig, National Capital Region (NCR)');
+    expect(payload.guardianOccupation).toBe('Teacher');
+    expect(payload).not.toHaveProperty('address-region');
   });
   it('shows the family the same requirement checklist the Registrar uses, on review and on the receipt', async () => {
     await render(); await fill(); await wrapper.get('form').trigger('submit'); await flushPromises();

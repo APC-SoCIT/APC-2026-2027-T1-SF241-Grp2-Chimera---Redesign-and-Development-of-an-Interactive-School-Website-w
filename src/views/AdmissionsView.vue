@@ -30,7 +30,9 @@ const dates = [
 </script>
 
 <template>
-  <PageHero eyebrow="Admissions at SNCS" title="What to prepare, step by step." description="A practical guide for parents: find your child's requirements, understand the next steps, request current fees, and plan a visit." />
+  <PageHero eyebrow="Admissions at SNCS" title="What to prepare, step by step." description="A practical guide for parents: find your child's requirements, understand the next steps, request current fees, and plan a visit.">
+    <RouterLink class="button button-primary admissions-hero-action" to="/enrollment">Start admissions application</RouterLink>
+  </PageHero>
 
   <section class="admissions-start"><div class="container admissions-start-layout"><div><p class="eyebrow">A clear starting point</p><h2>Which grade is your child entering?</h2><p>All six checklists are shown below. Choose an applicant group to scroll to its requirements. Admissions covers the application and assessment stage; enrollment follows the school's acceptance and payment instructions.</p></div><div class="admissions-start-actions"><a class="button button-secondary" href="#requirements">See all requirements</a><RouterLink class="button admissions-outline" to="/admissions?topic=fees#inquiry">Request a fee sheet</RouterLink><RouterLink class="text-link" to="/admissions?topic=visit#inquiry">Request a campus visit</RouterLink></div></div></section>
 
@@ -72,5 +74,8 @@ const dates = [
   <section id="admissions-faq" class="section scroll-target" aria-labelledby="admissions-faq-title"><div class="container faq-layout"><div><p class="eyebrow">Before you apply</p><h2 id="admissions-faq-title">Admissions questions, answered.</h2><p>Published requirements are summarized here. Availability, priority arrangements, and dates that have not been confirmed are identified clearly.</p></div><div class="faq-list"><details v-for="faq in admissionsFaqs" :key="faq.question"><summary>{{ faq.question }}</summary><p>{{ faq.answer }}</p></details></div></div></section>
 
   <AdmissionsInquiry />
-  <section class="admissions-application-link"><div class="container"><div><h2>Ready for the application form?</h2><p>Have your child's details and previous-school information ready. Availability of the online service is confirmed on the application page.</p></div><RouterLink class="button button-secondary" to="/enrollment">Start admissions application</RouterLink></div></section>
 </template>
+
+<style scoped>
+.admissions-hero-action { margin-top: 1.5rem; }
+</style>
