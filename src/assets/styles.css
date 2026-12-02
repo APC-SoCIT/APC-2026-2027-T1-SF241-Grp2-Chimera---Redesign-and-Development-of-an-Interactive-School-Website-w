@@ -172,7 +172,7 @@ h3 { font-size: 1.22rem; letter-spacing: -0.025em; }
 .page-hero-inner { color: white; }
 .page-hero h1 { max-width: 880px; color: white; }
 .page-hero .eyebrow { color: var(--gold-300); }
-.page-hero p:last-child { max-width: 690px; margin: 1.2rem 0 0; color: rgb(255 255 255 / 78%); font-size: 1.08rem; }
+.page-hero-description { max-width: 690px; margin: 1.2rem 0 0; color: rgb(255 255 255 / 78%); font-size: 1.08rem; }
 .story-grid { display: grid; grid-template-columns: 1.5fr .65fr; gap: clamp(3rem, 8vw, 7rem); align-items: center; }
 .story-grid .section-heading { margin-bottom: 1.4rem; }
 .story-callout { display: grid; padding: 2.2rem; background: var(--red-800); color: white; border-bottom: 6px solid var(--gold-500); }
