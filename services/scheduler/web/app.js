@@ -14,6 +14,7 @@ const specs = {
 };
 let data, workspaceId = null, revision = null, dirty = true, table = 'loads', preview = null, run = null, published = null, busy = false;
 let editingLoadId = null, loadFormDirty = false;
+let startupView = 'home';
 let draftAudience = 'section', publishedAudience = 'section';
 let publishedSelection = {teacher:'',section:''};
 let schoolCatalog = {hosted:false, can_publish:true, terms:[],teachers:[],accounts:[]};
@@ -92,6 +93,7 @@ function setData(value, id = null, rev = null) {
   if (active) setWorkspaceHeading(active.id);
 }
 function showView(name) {
+  if (!data) { startupView = name; return; }
   if (name !== 'inputs' && loadFormDirty && !discardLoadForm()) return;
   document.querySelectorAll('.view').forEach((v) => { v.hidden = v.id !== name; });
   document.querySelectorAll('[data-view]').forEach((b) => b.classList.toggle('active', b.dataset.view === name));
@@ -286,9 +288,11 @@ function renderReport(report, target = 'report') {
   Object.assign(titles,{DAY_PLAN:'School-day settings to complete',STAGGER:'Groups with overlapping breaks or dismissal',SCHOOL_HOURS:'Class periods outside school hours',ADVISER:'Class advisers to assign',ADVISER_CONFLICT:'Conflicting adviser duties',HOMEROOM_ADVISER:'Homeroom adviser to correct',ALLOCATION:'Sections available for automatic assignment',UNAPPROVED_CLASS:'Curriculum and teacher loads to reconcile',CLASS_CAPACITY:'Classes needing more available periods',SECTION_CAPACITY:'Sections needing more available periods',WORKLOAD:'Teachers exceeding their workload limit',UNSTAFFED:'Required classes needing a teacher'});
   $(target).innerHTML = `<div class="report-title"><h3 class="${report.errors.length ? 'status-bad' : 'status-good'}">${report.errors.length ? `${report.errors.length} issues to resolve` : 'Ready for a draft'}</h3><span class="pill">${report.warnings.length} notes</span></div><p>${report.errors.length ? 'Correct these inputs, then run checks again. No schedule has been generated from this report. Expand a group for the affected records.' : 'These preflight checks passed. The solver must still find a complete timetable and the result must pass independent checks.'}</p>${[...groups].map(([key,rows]) => `<details class="issue-group"><summary>${esc(titles[key] || key.replaceAll('_',' '))} (${rows.length})</summary>${rows.map(r => issue(r,false)).join('')}</details>`).join('')}${report.warnings.map((r) => issue(r,true)).join('')}${report.capacity.length ? `<details class="capacity"><summary>Teacher workload totals (${report.capacity.length})</summary><div class="table-wrap"><table><thead><tr><th>Teacher</th><th>Required min/week</th><th>Allowed min/week</th><th>Remaining</th></tr></thead><tbody>${report.capacity.map((r) => `<tr><td>${esc(r.teacher)}</td><td>${r.required}</td><td>${r.allowed}</td><td class="${r.remaining < 0 ? 'status-bad' : ''}">${r.remaining}</td></tr>`).join('')}</tbody></table></div></details>` : ''}`;
 }
-async function refreshWorkspaces() {
-  const items = await request('/api/workspaces');
+function renderWorkspaces(items) {
   $('saved-period').innerHTML = '<option value="">Choose a period…</option>' + items.map((w) => `<option value="${w.id}" ${workspaceId === w.id ? 'selected' : ''}>${esc(w.school_year)} · ${esc(w.period)}</option>`).join('');
+}
+async function refreshWorkspaces() {
+  renderWorkspaces(await request('/api/workspaces'));
 }
 async function refreshVersions() {
   const versions = workspaceId ? await request('/api/runs?id=' + encodeURIComponent(workspaceId)) : [];
@@ -544,8 +548,14 @@ $('demo').addEventListener('click', () => { if (!discardOkay()) return; operatio
   showView('home'); notice('Fictional example loaded. It includes automatic section assignment and adviser duties. School data stays separate.');
 }); });
 $('open-period').addEventListener('click', () => {
-  if (!$('saved-period').value || !discardOkay()) return;
-  operation('Opening the saved period…',async () => { const w = await request('/api/workspace?id=' + $('saved-period').value); setData(w.data,w.id,w.revision); notice('Saved period opened.'); });
+  const id = $('saved-period').value;
+  if (!id || !discardOkay()) return;
+  operation('Opening the saved period…',async () => {
+    const w = await request('/api/workspace?id=' + encodeURIComponent(id));
+    setData(w.data,w.id,w.revision);
+    notice('Saved period opened.');
+    if (!$('teacher').hidden) showView('teacher');
+  });
 });
 $('download-inputs').addEventListener('click',downloadWorking);
 $('restore').addEventListener('change', async () => {
@@ -642,16 +652,16 @@ document.addEventListener('click', (event) => {
 });
 initWorkspace();
 operation('Opening the scheduling workspace…',async () => {
-  await refreshCatalog();
+  const [, periods] = await Promise.all([refreshCatalog(), request('/api/workspaces')]);
   if (schoolCatalog.hosted) {
     $('save').textContent = 'Save inputs to school database';
     const longest = $('seconds').querySelector('option[value="300"]');
     if (longest) { longest.value = '240'; longest.textContent = '4 minutes · full-school trial'; }
     $('confirmed').closest('label').querySelector('small').textContent = 'This records input review readiness. Publication also requires authorized staff and linked school accounts.';
   }
-  const periods = await request('/api/workspaces');
-  if (periods.length) { const w = await request('/api/workspace?id=' + periods[0].id); setData(w.data,w.id,w.revision); }
+  if (periods.length) { const w = await request('/api/workspace?id=' + encodeURIComponent(periods[0].id)); setData(w.data,w.id,w.revision); }
   else setData(await request('/api/demo'));
-  await refreshWorkspaces(); notice(data.demo ? 'Demo workspace ready. Import the school workbook or open a saved school period to use actual data.' : 'School-data draft opened. Review the teaching loads and run readiness checks before generating.');
-  showView('home'); notice('');
+  renderWorkspaces(periods);
+  showView(startupView);
+  notice('');
 });

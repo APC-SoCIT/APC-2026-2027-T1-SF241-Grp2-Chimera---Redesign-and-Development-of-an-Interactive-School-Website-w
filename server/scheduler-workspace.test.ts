@@ -72,14 +72,40 @@ const publishedVersion = {
     {load:'B',teacher:'P2',section:'Class Two',subject:'Published English',strand:'',day:'Tue',start:510,end:555,room:'Room B',is_fixed:false},
   ]},
 };
+
+it('starts both startup requests and keeps a published-view selection made while loading',async()=>{
+  document.documentElement.innerHTML = readFileSync(web+'index.html','utf8');
+  let finishCatalog!: (response: Response) => void;
+  const catalog = new Promise<Response>(resolve => { finishCatalog = resolve; });
+  const api = vi.fn(async(path:string) => {
+    if(path==='/api/catalog') return catalog;
+    const value = path==='/api/workspaces' ? [{id:'period',school_year:data.school_year,period:data.period}] :
+      path==='/api/workspace?id=period' ? {id:'period',revision:'rev',data:structuredClone(data)} :
+      path==='/api/runs?id=period' ? [] : path==='/api/published?id=period' ? publishedVersion : undefined;
+    if(value===undefined) throw Error('Unexpected API call: '+path);
+    return Response.json(value);
+  });
+  vi.stubGlobal('fetch',api);
+  window.eval(['timetable.js','workspace.js','app.js'].map(f=>readFileSync(web+f,'utf8')).join('\n') + '\nshowView("teacher");');
+  const started = api.mock.calls.map(([path]) => path);
+  finishCatalog(Response.json({hosted:true,can_publish:true,terms:[],teachers:[],accounts:[]}));
+  await vi.waitFor(()=>expect(document.querySelector('#saved-period option[value="period"]')).not.toBeNull());
+  expect(started).toEqual(['/api/catalog','/api/workspaces']);
+  expect(api.mock.calls.filter(([path])=>path==='/api/workspaces')).toHaveLength(1);
+  expect(document.getElementById('teacher')?.hidden).toBe(false);
+  await vi.waitFor(()=>expect(document.getElementById('teacher-detail')?.textContent).toContain('Frozen published term'));
+});
+
 async function openPublishedFixture(value:unknown) {
   document.documentElement.innerHTML = readFileSync(web+'index.html','utf8');
   const api=vi.fn(async(path:string, options?:RequestInit)=>{
     if (options?.method && options.method !== 'GET') throw Error('Published viewing must not change scheduling data.');
     const body=path==='/api/catalog'?{hosted:true,can_publish:true,terms:[],teachers:[],accounts:[]}:
-      path==='/api/workspaces'?[{id:'period',revision:'rev',school_year:data.school_year,period:data.period}]:
-      path.startsWith('/api/workspace?')?{id:'period',revision:'rev',data:structuredClone(data)}:
-      path.startsWith('/api/runs?')?[]:path.startsWith('/api/published?')?value:undefined;
+      path==='/api/workspaces'?[{id:'period',revision:'rev',school_year:data.school_year,period:data.period},
+        {id:'other',revision:'rev-2',school_year:data.school_year,period:'Another period'}]:
+      path==='/api/workspace?id=period'?{id:'period',revision:'rev',data:structuredClone(data)}:
+      path==='/api/workspace?id=other'?{id:'other',revision:'rev-2',data:{...structuredClone(data),period:'Another period'}}:
+      path.startsWith('/api/runs?')?[]:path==='/api/published?id=period'?value:path==='/api/published?id=other'?null:undefined;
     if(body===undefined)throw Error('Unexpected API call: '+path);
     return new Response(JSON.stringify(body),{headers:{'Content-Type':'application/json'}});
   });
@@ -92,6 +118,15 @@ async function openPublishedFixture(value:unknown) {
   await vi.waitFor(()=>expect(document.getElementById('teacher-detail')?.textContent).not.toContain('Loading the published timetable'));
   return api;
 }
+
+it('automatically refreshes the published timetable when opening another saved period',async()=>{
+  const api=await openPublishedFixture(publishedVersion);
+  (document.getElementById('saved-period') as HTMLSelectElement).value='other';
+  document.getElementById('open-period')?.click();
+  await vi.waitFor(()=>expect(document.getElementById('current-period-label')?.textContent).toContain('Another period'));
+  await vi.waitFor(()=>expect(document.getElementById('teacher-detail')?.textContent).toContain('No timetable is published for this period'));
+  expect(api.mock.calls.some(([path])=>path==='/api/published?id=other')).toBe(true);
+});
 
 it('filters the same frozen publication by every teacher or section without modifying inputs',async()=>{
   const api=await openPublishedFixture(publishedVersion);
