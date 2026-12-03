@@ -217,6 +217,7 @@ onMounted(load);
   align-items: center;
   justify-content: space-between;
   gap: .4rem;
+  min-block-size: 3rem;
   padding: .75rem;
   border-bottom: 1px solid var(--line);
   border-radius: .7rem .7rem 0 0;
@@ -236,17 +237,17 @@ onMounted(load);
 .day-entries { display: grid; gap: .45rem; margin: 0; padding: .55rem; list-style: none; }
 .schedule-entry {
   display: grid;
-  gap: .15rem;
+  gap: .1rem;
   min-width: 0;
-  padding: .55rem .65rem;
+  padding: .45rem .65rem;
   border-inline-start: 3px solid var(--red-700);
   border-radius: .35rem;
   background: #fdf1ee;
-  line-height: 1.3;
+  line-height: 1.25;
   overflow-wrap: anywhere;
 }
 .schedule-entry.duty { border-color: #3e7361; background: #eef6f1; }
-.schedule-entry p { margin: 0; }
+.schedule-entry p { margin: 0; line-height: inherit; }
 .entry-time { font-size: .875rem; font-weight: 700; font-variant-numeric: tabular-nums; }
 .entry-time time { white-space: nowrap; }
 .entry-title { font-size: 1rem; font-weight: 750; }
