@@ -257,6 +257,12 @@ onMounted(load);
 .no-entries { margin: 0; padding: 1rem .75rem; }
 .note { font-size: .875rem; }
 
+@container teacher-schedule (max-width: 29rem) {
+  .view-option { flex: 1 0 2.75rem; }
+  .view-option:first-child { flex-basis: 100%; }
+  .view-option span { padding-inline: .25rem; }
+}
+
 @container teacher-schedule (min-width: 39rem) {
   .agenda .day-heading { padding-inline: 1rem; }
   .agenda .schedule-entry {
