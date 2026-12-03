@@ -5,7 +5,8 @@
   Read-only. Drafts and other teachers' classes are never returned by the database.
 -->
 <script setup lang="ts">
-import { computed, onMounted, ref } from "vue";
+import { computed, onMounted, ref, useId } from "vue";
+import CmsIcon from "@/components/cms/CmsIcon.vue";
 import {
   formatTime, getTeacherSchedule, groupByDay, ScheduleError, weekdays, weeklyMinutes, type TeacherSchedule,
 } from "@/lib/schedule/teacher-schedule";
@@ -16,6 +17,7 @@ const loading = ref(true);
 const accessDenied = ref(false);
 const loadError = ref("");
 const dayFilter = ref<number | "week">("week");
+const viewId = useId();
 
 const published = new Intl.DateTimeFormat("en-PH", { dateStyle: "medium", timeZone: "Asia/Manila" });
 const todayNumber = (() => {
@@ -23,10 +25,14 @@ const todayNumber = (() => {
   return weekdays.indexOf(name as (typeof weekdays)[number]) + 1; // 0 on Sunday
 })();
 
-const days = computed(() => {
-  const groups = groupByDay([...(schedule.value?.entries ?? []), ...(schedule.value?.activities ?? [])].sort((a,b) => a.start_time.localeCompare(b.start_time)));
-  return dayFilter.value === "week" ? groups : groups.filter((group) => group.day === dayFilter.value);
-});
+const duties = computed(() => new Set(schedule.value?.activities));
+const week = computed(() => groupByDay([
+  ...(schedule.value?.entries ?? []),
+  ...(schedule.value?.activities ?? []),
+].sort((a, b) => a.start_time.localeCompare(b.start_time))));
+const days = computed(() => dayFilter.value === "week"
+  ? week.value
+  : week.value.filter((group) => group.day === dayFilter.value));
 const totalHours = computed(() => Math.round((weeklyMinutes(schedule.value?.entries ?? []) / 60) * 10) / 10);
 
 async function load() {
@@ -50,14 +56,13 @@ onMounted(load);
 
 <template>
   <section class="schedule-panel" aria-labelledby="teacher-schedule-heading">
-    <div class="panel-heading">
-      <p class="eyebrow-small">Teacher portal</p>
+    <header class="schedule-heading">
       <h2 id="teacher-schedule-heading">My class schedule</h2>
       <p v-if="schedule?.run" class="muted">
         {{ schedule.run.school_year }} · {{ schedule.run.term }}
-        <template v-if="schedule.run.published_at"> · published {{ published.format(new Date(schedule.run.published_at)) }}</template>
+        <template v-if="schedule.run.published_at"> · Published {{ published.format(new Date(schedule.run.published_at)) }}</template>
       </p>
-    </div>
+    </header>
 
     <p v-if="loading" class="state">Loading your schedule…</p>
     <p v-else-if="accessDenied" class="state error" role="alert">Access denied. Only an active Teacher account can view this schedule.</p>
@@ -75,39 +80,51 @@ onMounted(load);
     </div>
 
     <template v-else-if="schedule">
-      <div class="toolbar">
-        <p class="summary">
-          <strong>{{ schedule.entries.length }}</strong> classes a week · <strong>{{ totalHours }}</strong> teaching hours<template v-if="schedule.activities?.length"> · {{ schedule.activities.length }} adviser duties</template>
-        </p>
-        <label class="field">
-          Show
-          <select v-model="dayFilter">
-            <option value="week">Whole week</option>
-            <option v-for="(name, index) in weekdays" :key="name" :value="index + 1">{{ name }}</option>
-          </select>
-        </label>
-      </div>
+      <ul class="schedule-summary" aria-label="Weekly totals">
+        <li><CmsIcon name="event" :size="17" /><span><strong>{{ schedule.entries.length }}</strong> {{ schedule.entries.length === 1 ? 'class' : 'classes' }} a week</span></li>
+        <li><CmsIcon name="clock" :size="17" /><span><strong>{{ totalHours }}</strong> teaching {{ totalHours === 1 ? 'hour' : 'hours' }}</span></li>
+        <li v-if="schedule.activities?.length"><CmsIcon name="users" :size="17" /><span><strong>{{ schedule.activities.length }}</strong> adviser {{ schedule.activities.length === 1 ? 'duty' : 'duties' }}</span></li>
+      </ul>
 
-      <div class="week" :class="{ single: dayFilter !== 'week' }">
+      <fieldset class="view-picker">
+        <legend>Schedule view</legend>
+        <div class="view-options">
+          <label class="view-option">
+            <input v-model="dayFilter" type="radio" :name="viewId" value="week" />
+            <span>Whole week</span>
+          </label>
+          <label v-for="group in week" :key="group.day" class="view-option">
+            <input v-model="dayFilter" type="radio" :name="viewId" :value="group.day" :aria-label="group.name" />
+            <span>{{ group.name.slice(0, 3) }}</span>
+          </label>
+        </div>
+      </fieldset>
+
+      <div class="schedule-days" :class="{ agenda: dayFilter !== 'week' }" :style="{ '--day-count': week.length }">
         <section
           v-for="group in days"
           :key="group.day"
           class="day"
           :class="{ today: group.day === todayNumber }"
-          :aria-label="`${group.name} classes`"
+          :aria-labelledby="`${viewId}-day-${group.day}`"
         >
-          <h3>
-            {{ group.name }}
+          <header class="day-heading">
+            <h3 :id="`${viewId}-day-${group.day}`">{{ group.name }}</h3>
             <span v-if="group.day === todayNumber" class="today-badge">Today</span>
-          </h3>
-          <p v-if="!group.entries.length" class="muted no-class">No classes</p>
-          <ul v-else>
-            <li v-for="entry in group.entries" :key="`${entry.start_time}-${entry.subject}-${entry.section}`" class="class-card">
-              <p class="time">{{ formatTime(entry.start_time) }} – {{ formatTime(entry.end_time) }}</p>
-              <p class="subject">{{ entry.subject }}</p>
-              <p class="section">{{ entry.section }}<template v-if="entry.strand"> · {{ entry.strand }}</template></p>
-              <p class="room">{{ entry.room ?? "Room to be assigned" }}</p>
-              <span v-if="entry.is_fixed" class="fixed-badge">Fixed lab class</span>
+          </header>
+          <p v-if="!group.entries.length" class="no-entries">Nothing scheduled</p>
+          <ul v-else class="day-entries" role="list">
+            <li v-for="(entry, index) in group.entries" :key="index" class="schedule-entry" :class="{ duty: duties.has(entry) }">
+              <p class="entry-time">
+                <time :datetime="entry.start_time">{{ formatTime(entry.start_time) }}</time> –
+                <time :datetime="entry.end_time">{{ formatTime(entry.end_time) }}</time>
+              </p>
+              <div class="entry-detail">
+                <p class="entry-title">{{ duties.has(entry) ? entry.subject.replace(/ · Adviser supervision$/, '') : entry.subject }}</p>
+                <p class="entry-section">{{ entry.section }}<template v-if="entry.strand"> · {{ entry.strand }}</template></p>
+              </div>
+              <p class="entry-room">{{ entry.room ?? "Room to be assigned" }}</p>
+              <span class="entry-type">{{ duties.has(entry) ? 'Adviser duty' : entry.is_fixed ? 'Fixed lab class' : 'Class' }}</span>
             </li>
           </ul>
         </section>
@@ -118,32 +135,139 @@ onMounted(load);
 </template>
 
 <style scoped>
-.schedule-panel { display: grid; gap: 1.2rem; margin-top: 2rem; }
-.panel-heading h2 { margin: .2rem 0; }
-.eyebrow-small { margin: 0; color: var(--red-700); font-size: .75rem; font-weight: 800; text-transform: uppercase; letter-spacing: .08em; }
+.schedule-panel {
+  container: teacher-schedule / inline-size;
+  display: grid;
+  gap: 1rem;
+  margin-top: 2rem;
+}
+.schedule-heading h2 {
+  margin: 0 0 .4rem;
+  font-size: clamp(1.85rem, 4vw, 2.55rem);
+  letter-spacing: -.04em;
+}
+.schedule-heading .muted { font-size: .925rem; overflow-wrap: anywhere; }
 .muted { margin: 0; color: var(--muted); }
-.state { display: grid; gap: .5rem; justify-items: center; margin: 0; padding: 1.5rem; border: 1px dashed var(--line); border-radius: 6px; text-align: center; }
+.state { display: grid; gap: .5rem; justify-items: center; margin: 0; padding: 1.5rem; border: 1px dashed var(--line); border-radius: .75rem; text-align: center; }
 .state p { margin: 0; }
 .error { color: var(--red-700); font-weight: 700; }
-.toolbar { display: flex; flex-wrap: wrap; align-items: end; justify-content: space-between; gap: 1rem; }
-.summary { margin: 0; }
-.field { display: grid; gap: .3rem; font-size: .9rem; font-weight: 700; }
-.field select { font: inherit; font-weight: 400; min-height: 44px; padding: .5rem .7rem; border: 1px solid var(--line); border-radius: 4px; background: var(--white); }
-.week { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: .8rem; }
-.week.single { grid-template-columns: minmax(0, 520px); }
-.day { padding: .9rem; border: 1px solid var(--line); border-radius: 6px; background: var(--cream-50); }
-.day.today { border-color: var(--gold-500); box-shadow: inset 0 3px 0 var(--gold-500); }
-.day h3 { display: flex; align-items: center; justify-content: space-between; gap: .5rem; margin: 0 0 .7rem; font-size: 1rem; color: var(--red-900); }
-.day ul { display: grid; gap: .6rem; margin: 0; padding: 0; list-style: none; }
-.class-card { padding: .7rem; border: 1px solid var(--line); border-left: 4px solid var(--red-700); border-radius: 4px; background: var(--white); }
-.class-card p { margin: 0; }
-.time { color: var(--muted); font-size: .85rem; font-weight: 700; }
-.subject { font-weight: 800; }
-.section, .room { font-size: .9rem; }
-.room { color: var(--muted); }
-.today-badge, .fixed-badge { display: inline-block; padding: .1rem .5rem; border-radius: 999px; font-size: .72rem; font-weight: 800; }
+.schedule-summary {
+  display: flex;
+  flex-wrap: wrap;
+  gap: .45rem .65rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.schedule-summary li {
+  display: flex;
+  align-items: center;
+  gap: .45rem;
+  padding: .4rem .75rem;
+  border: 1px solid var(--line);
+  border-radius: .5rem;
+  background: var(--white);
+  color: var(--muted);
+  font-size: .875rem;
+}
+.schedule-summary strong, .schedule-summary svg { color: var(--red-800); }
+.view-picker { min-inline-size: 0; margin: 0; padding: 0; border: 0; }
+.view-picker legend { margin-bottom: .35rem; padding: 0; font-size: .875rem; font-weight: 700; }
+.view-options { display: flex; flex-wrap: wrap; gap: .35rem; }
+.view-option { position: relative; cursor: pointer; }
+.view-option input {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: 0;
+  clip-path: inset(50%);
+}
+.view-option span {
+  display: grid;
+  place-items: center;
+  min-width: 2.75rem;
+  min-height: 2.75rem;
+  padding: .4rem .75rem;
+  border: 1px solid var(--line);
+  border-radius: .5rem;
+  background: var(--white);
+  color: var(--red-900);
+  font-size: .875rem;
+  font-weight: 700;
+}
+.view-option:hover span { background: var(--cream-100); }
+.view-option input:checked + span { border-color: var(--red-800); background: var(--red-800); color: white; }
+.view-option input:focus-visible + span { outline: 2px solid var(--red-800); outline-offset: 2px; }
+.schedule-days {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 12rem), 1fr));
+  gap: .75rem;
+}
+.schedule-days.agenda { grid-template-columns: minmax(0, 1fr); }
+.day {
+  min-width: 0;
+  border: 1px solid var(--line);
+  border-radius: .75rem;
+  background: var(--white);
+}
+.day.today { border-color: var(--gold-500); }
+.day-heading {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: .4rem;
+  padding: .75rem;
+  border-bottom: 1px solid var(--line);
+  border-radius: .7rem .7rem 0 0;
+  background: #faf7f4;
+}
+.day.today .day-heading { background: var(--cream-100); }
+.day-heading h3 { margin: 0; color: var(--red-900); font-size: 1rem; }
+.today-badge, .entry-type {
+  width: fit-content;
+  padding: .12rem .45rem;
+  border-radius: .25rem;
+  font-size: .8125rem;
+  font-weight: 700;
+  line-height: 1.35;
+}
 .today-badge { background: var(--gold-300); color: var(--red-950); }
-.fixed-badge { margin-top: .35rem; background: #e3ecff; color: #1f3f8f; }
-.no-class { font-size: .9rem; }
-.note { font-size: .9rem; }
+.day-entries { display: grid; gap: .45rem; margin: 0; padding: .55rem; list-style: none; }
+.schedule-entry {
+  display: grid;
+  gap: .15rem;
+  min-width: 0;
+  padding: .55rem .65rem;
+  border-inline-start: 3px solid var(--red-700);
+  border-radius: .35rem;
+  background: #fdf1ee;
+  line-height: 1.3;
+  overflow-wrap: anywhere;
+}
+.schedule-entry.duty { border-color: #3e7361; background: #eef6f1; }
+.schedule-entry p { margin: 0; }
+.entry-time { font-size: .875rem; font-weight: 700; font-variant-numeric: tabular-nums; }
+.entry-time time { white-space: nowrap; }
+.entry-title { font-size: 1rem; font-weight: 750; }
+.entry-section, .entry-room, .no-entries { color: var(--muted); font-size: .875rem; }
+.entry-type { margin-top: .15rem; background: #f7dfd9; color: var(--red-900); }
+.duty .entry-type { background: #dbece2; color: #234e40; }
+.no-entries { margin: 0; padding: 1rem .75rem; }
+.note { font-size: .875rem; }
+
+@container teacher-schedule (min-width: 39rem) {
+  .agenda .day-heading { padding-inline: 1rem; }
+  .agenda .schedule-entry {
+    grid-template-columns: minmax(8rem, 10rem) minmax(9rem, 2fr) minmax(6rem, 1fr) minmax(6.5rem, auto);
+    align-items: center;
+    gap: .75rem;
+    padding: .65rem .75rem;
+  }
+  .agenda .entry-type { margin: 0; justify-self: end; }
+}
+
+@container teacher-schedule (min-width: 60rem) {
+  .schedule-days:not(.agenda) { grid-template-columns: repeat(var(--day-count), minmax(0, 1fr)); }
+}
 </style>

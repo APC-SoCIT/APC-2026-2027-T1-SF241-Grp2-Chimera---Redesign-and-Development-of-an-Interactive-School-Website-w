@@ -61,21 +61,34 @@ describe("TeacherSchedulePanel", () => {
         expect(text).toContain(expected);
       }
       expect(wrapper.get(".day.today").text()).toContain("Wednesday");
-      expect(wrapper.findAll("input, textarea, button").length).toBe(0); // view-only
+      expect(wrapper.findAll('input:not([type="radio"]), textarea, button')).toHaveLength(0);
+      expect(wrapper.find('input[aria-label="Saturday"]').exists()).toBe(false);
     } finally {
       wrapper.unmount();
     }
   });
 
   it("shows adviser supervision without counting it as teaching hours", async () => {
-    client.rpc.mockResolvedValue({data:{...published, activities:[entry({subject:'Recess · Adviser supervision',start_time:'09:00',end_time:'09:30',is_fixed:false})]},error:null});
+    client.rpc.mockResolvedValue({
+      data: {
+        ...published,
+        activities: [
+          entry({ subject: "Recess · Adviser supervision", start_time: "09:00", end_time: "09:30" }),
+          entry({ day_of_week: 6, subject: "Assembly · Adviser supervision" }),
+        ],
+      },
+      error: null,
+    });
     const wrapper = mount(TeacherSchedulePanel);
     try {
       await flushPromises();
-      expect(wrapper.text()).toContain('Recess · Adviser supervision');
-      expect(wrapper.text()).toContain('2.8 teaching hours');
-      expect(wrapper.text()).toContain('1 adviser duties');
-      expect(wrapper.text()).toContain('3 classes a week');
+      const monday = wrapper.findAll(".day")[0];
+      expect(monday.findAll(".entry-title").map((title) => title.text())).toEqual(["Filipino 7", "Recess"]);
+      expect(monday.findAll(".entry-type").map((badge) => badge.text())).toEqual(["Class", "Adviser duty"]);
+      expect(wrapper.text()).toContain("2.8 teaching hours");
+      expect(wrapper.text()).toContain("2 adviser duties");
+      expect(wrapper.text()).toContain("3 classes a week");
+      expect(wrapper.find('input[aria-label="Saturday"]').exists()).toBe(true);
     } finally { wrapper.unmount(); }
   });
 
@@ -84,11 +97,15 @@ describe("TeacherSchedulePanel", () => {
     const wrapper = mount(TeacherSchedulePanel);
     try {
       await flushPromises();
-      await wrapper.get("select").setValue("3");
+      await wrapper.get('input[aria-label="Wednesday"]').setValue();
       const days = wrapper.findAll(".day");
       expect(days).toHaveLength(1);
       expect(days[0].text()).toContain("Wednesday");
       expect(days[0].text()).not.toContain("Filipino 7");
+      await wrapper.get('input[aria-label="Tuesday"]').setValue();
+      expect(wrapper.get(".day").text()).toContain("Nothing scheduled");
+      await wrapper.get('input[value="week"]').setValue();
+      expect(wrapper.findAll(".day")).toHaveLength(5);
     } finally {
       wrapper.unmount();
     }
