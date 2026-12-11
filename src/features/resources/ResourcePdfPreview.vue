@@ -2,9 +2,9 @@
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from "vue";
 import type { PDFDocumentLoadingTask, PDFDocumentProxy, RenderTask } from "pdfjs-dist";
 import workerUrl from "pdfjs-dist/build/pdf.worker.min.mjs?url";
-import { publicResourceUrl } from "@/lib/resources/api";
-import { readPdf, savePdf } from "@/lib/resources/download";
-import { formatFileSize, type PublicResource } from "@/lib/resources/model";
+import { publicResourceUrl } from "./api";
+import { readPdf, savePdf } from "./download";
+import { formatFileSize, type PublicResource } from "./model";
 
 const props = defineProps<{ resource: PublicResource; resources?: readonly PublicResource[] }>();
 const emit = defineEmits<{ close: []; select: [resource: PublicResource] }>();

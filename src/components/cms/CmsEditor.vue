@@ -6,7 +6,7 @@ import ContentImageGallery from "@/components/ContentImageGallery.vue";
 import { contentTypes, formatCmsDate, itemLabels, slugify, type CmsItem } from "@/lib/cms/preview";
 import { imageForDisplay, maxContentImages, prepareImage, type CmsImageAssets } from "@/lib/cms/images";
 import { sourceAnnouncements } from "@/lib/cms/website-items";
-import { formatFileSize, MAX_PDF_BYTES } from "@/lib/resources/model";
+import { formatFileSize, MAX_PDF_BYTES } from "@/features/resources/model";
 import { useBlurValidation } from "@/lib/cms/blur-validation";
 
 const props = defineProps<{

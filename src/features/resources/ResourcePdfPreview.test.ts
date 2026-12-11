@@ -7,8 +7,8 @@ import ResourcePdfPreview from "./ResourcePdfPreview.vue";
 const { savePdf, readPdf, getDocument, getPage, render, destroy } = vi.hoisted(() => ({
   savePdf: vi.fn(), readPdf: vi.fn(), getDocument: vi.fn(), getPage: vi.fn(), render: vi.fn(), destroy: vi.fn(),
 }));
-vi.mock("@/lib/resources/api", () => ({ publicResourceUrl: () => "https://example.com/form.pdf" }));
-vi.mock("@/lib/resources/download", () => ({ readPdf, savePdf }));
+vi.mock("./api", () => ({ publicResourceUrl: () => "https://example.com/form.pdf" }));
+vi.mock("./download", () => ({ readPdf, savePdf }));
 vi.mock("pdfjs-dist", () => ({ getDocument, GlobalWorkerOptions: { workerSrc: "" } }));
 
 const resource = { id: "1", title: "School application form", category: "Admission Forms", fileSizeBytes: 13, storagePath: "form.pdf" };

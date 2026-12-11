@@ -2,10 +2,10 @@
 import { computed, defineAsyncComponent, onBeforeUnmount, onMounted, ref } from "vue";
 import { RouterLink } from "vue-router";
 import PageHero from "@/components/PageHero.vue";
-import ResourcePdfCover from "@/components/ResourcePdfCover.vue";
-import { getPublicResources } from "@/lib/resources/api";
-import { formatFileSize, type PublicResource } from "@/lib/resources/model";
-const ResourcePdfPreview = defineAsyncComponent(() => import("@/components/ResourcePdfPreview.vue"));
+import ResourcePdfCover from "@/features/resources/ResourcePdfCover.vue";
+import { getPublicResources } from "@/features/resources/api";
+import { formatFileSize, type PublicResource } from "@/features/resources/model";
+const ResourcePdfPreview = defineAsyncComponent(() => import("@/features/resources/ResourcePdfPreview.vue"));
 
 const resources = ref<PublicResource[]>([]);
 const loading = ref(true);
