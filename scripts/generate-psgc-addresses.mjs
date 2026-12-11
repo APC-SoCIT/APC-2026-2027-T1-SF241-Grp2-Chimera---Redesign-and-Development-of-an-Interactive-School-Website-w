@@ -49,6 +49,6 @@ for (const province of provinces.values()) province.cities.sort(byName);
 for (const city of cities.values()) city.barangays.sort(byName);
 
 const orderedRegions = [...regions.values()].sort(byName);
-const output = new URL('../src/lib/enrollment/psgc-addresses.json', import.meta.url);
+const output = new URL('../src/features/enrollment/psgc-addresses.json', import.meta.url);
 const serializedRegions = orderedRegions.map(region => JSON.stringify(region));
 writeFileSync(output, '[\n' + serializedRegions.join(',\n') + '\n]\n');

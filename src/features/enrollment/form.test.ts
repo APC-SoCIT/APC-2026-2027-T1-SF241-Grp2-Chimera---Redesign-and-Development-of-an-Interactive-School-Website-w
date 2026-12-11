@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import { ageAt, attachmentError, maxAttachmentBytes, needsFormerSchool, sectionsFor, validateApplication } from './form';
+import { ageAt, attachmentError, maxAttachmentBytes, needsFormerSchool, sectionsFor, validateApplication } from '../../../shared/enrollment/form';
 import { checklistFor } from './checklist';
-import { validApplication } from './fixtures';
+import { validApplication } from '../../lib/enrollment/fixtures';
 
 describe('registration form validation', () => {
   it('accepts JHS, trims names, calculates age, strips unknown/staff fields and SHS strand', () => {

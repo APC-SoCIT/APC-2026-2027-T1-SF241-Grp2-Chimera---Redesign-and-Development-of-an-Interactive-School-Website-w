@@ -3,7 +3,7 @@ import request from 'supertest';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { createApp, SubmissionError, type EnrollmentStore } from './app';
 import { validApplication } from '../src/lib/enrollment/fixtures';
-import { sectionsFor } from '../src/lib/enrollment/form';
+import { sectionsFor } from '../shared/enrollment/form';
 import { ServiceError } from './service-error';
 
 describe('enrollment HTTP API', () => {

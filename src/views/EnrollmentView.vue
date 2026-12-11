@@ -1,10 +1,10 @@
 <script setup lang="ts">
 import { computed, nextTick, onMounted, reactive, ref, watch } from 'vue';
 import { RouterLink } from 'vue-router';
-import EnrollmentCaptcha from '@/components/EnrollmentCaptcha.vue';
-import { addressFieldsFor, addressParts, completeAddress, outsidePhilippines, type AddressSelection } from '@/lib/enrollment/address';
-import { ageAt, schoolLevels, sectionsFor, todayInManila, validateApplication, type Application, type FieldErrors } from '@/lib/enrollment/form';
-import { checklistFor } from '@/lib/enrollment/checklist';
+import EnrollmentCaptcha from '@/features/enrollment/EnrollmentCaptcha.vue';
+import { addressFieldsFor, addressParts, completeAddress, outsidePhilippines, type AddressSelection } from '@/features/enrollment/address';
+import { ageAt, schoolLevels, sectionsFor, todayInManila, validateApplication, type Application, type FieldErrors } from '../../shared/enrollment/form';
+import { checklistFor } from '@/features/enrollment/checklist';
 import type { Requirement } from '@/lib/enrollment/requirements';
 
 type Config = { status: 'open' | 'closed'; schoolYear: string; siteKey: string; periodId: string | null };
