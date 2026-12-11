@@ -6,7 +6,7 @@
 import { flushPromises, mount } from "@vue/test-utils";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import TeacherSchedulePanel from "./TeacherSchedulePanel.vue";
-import { formatTime, groupByDay, weeklyMinutes, type ScheduleEntry } from "@/lib/schedule/teacher-schedule";
+import { formatTime, groupByDay, weeklyMinutes, type ScheduleEntry } from "./teacher-schedule";
 
 const client = vi.hoisted(() => ({ rpc: vi.fn() }));
 vi.mock("@/lib/supabase", () => ({ getStaffSupabaseClient: () => client }));

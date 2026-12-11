@@ -1,7 +1,7 @@
 import express from 'express';
 import { configuredApp, ConfigurationError } from './runtime.js';
 import { createStaffAccountsApi } from './staff/accounts.js';
-import { createSchedulerApi, schedulerConfigured } from './scheduler.js';
+import { createSchedulerApi, schedulerConfigured } from './scheduling/gateway.js';
 
 export function createBackendApp(env = process.env) {
   const app=express();

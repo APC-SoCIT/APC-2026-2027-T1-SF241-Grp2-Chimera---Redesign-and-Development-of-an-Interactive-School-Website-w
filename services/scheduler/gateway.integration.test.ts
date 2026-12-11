@@ -5,7 +5,7 @@ import {mkdtemp,rm} from 'node:fs/promises';
 import {tmpdir} from 'node:os';
 import {resolve,sep} from 'node:path';
 import {createClient} from '@supabase/supabase-js';
-import {createSchedulerApi} from '../../server/scheduler.js';
+import {createSchedulerApi} from '../../server/scheduling/gateway.js';
 
 vi.mock('@supabase/supabase-js',()=>({createClient:vi.fn(()=>({
   auth:{getUser:async()=>({data:{user:{id:'synthetic-coordinator'}},error:null})},

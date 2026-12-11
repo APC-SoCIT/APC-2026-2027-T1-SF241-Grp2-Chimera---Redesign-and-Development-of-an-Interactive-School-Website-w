@@ -4,7 +4,7 @@
 -->
 <script setup lang="ts">
 import { onMounted, onUnmounted, ref, watch } from 'vue';
-import type { SchedulerState } from '@/lib/schedule/scheduler-bridge';
+import type { SchedulerState } from './scheduler-bridge';
 
 const props=defineProps<{accessToken:string}>();
 const emit=defineEmits<{ state: [state: SchedulerState] }>();
