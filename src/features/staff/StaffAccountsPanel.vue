@@ -9,7 +9,7 @@
 <script setup lang="ts">
 import { onMounted, ref } from "vue";
 import { getStaffSupabaseClient } from "@/lib/supabase";
-import type { StaffRole } from "@/lib/staff-auth";
+import type { StaffRole } from "./auth";
 
 type Role = StaffRole;
 type StaffAccount = { id: string; full_name: string; email: string; role: Role; account_status: string; is_protected_admin: boolean };
