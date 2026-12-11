@@ -8,7 +8,7 @@ import { nextTick } from "vue";
 import type { AuthChangeEvent, Session } from "@supabase/supabase-js";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import StaffDashboardView from "./StaffDashboardView.vue";
-import TeacherSchedulePanel from "@/components/TeacherSchedulePanel.vue";
+import TeacherSchedulePanel from "@/features/scheduling/TeacherSchedulePanel.vue";
 
 const { client, replace } = vi.hoisted(() => ({
   client: {

@@ -8,7 +8,7 @@
 import { computed, onMounted, ref } from "vue";
 import {
   formatTime, getTeacherSchedule, groupByDay, ScheduleError, weekdays, weeklyMinutes, type TeacherSchedule,
-} from "@/lib/schedule/teacher-schedule";
+} from "./teacher-schedule";
 
 const schedule = ref<TeacherSchedule>();
 const emit = defineEmits<{ loaded: [schedule: TeacherSchedule] }>();

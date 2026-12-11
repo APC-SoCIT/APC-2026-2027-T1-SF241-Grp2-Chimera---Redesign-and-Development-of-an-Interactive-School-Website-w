@@ -20,13 +20,13 @@ import { getStaffSupabaseClient } from "@/lib/supabase";
 import { getStaffPortalRole, type StaffRole } from "@/features/staff/auth";
 import StaffAccountsPanel from "@/features/staff/StaffAccountsPanel.vue";
 import RegistrarApplicationsPanel from "@/features/enrollment/registrar/RegistrarApplicationsPanel.vue";
-import CoordinatorSchedulerPanel from "@/components/CoordinatorSchedulerPanel.vue";
-import TeacherSchedulePanel from "@/components/TeacherSchedulePanel.vue";
+import CoordinatorSchedulerPanel from "@/features/scheduling/CoordinatorSchedulerPanel.vue";
+import TeacherSchedulePanel from "@/features/scheduling/TeacherSchedulePanel.vue";
 import { cmsDatabaseEnabled, cmsPreviewEnabled } from "@/lib/cms/config";
 import { useCmsWorkspace } from "@/lib/cms/workspace";
-import { weeklyMinutes, type TeacherSchedule } from "@/lib/schedule/teacher-schedule";
+import { weeklyMinutes, type TeacherSchedule } from "@/features/scheduling/teacher-schedule";
 import CmsIcon from "@/components/cms/CmsIcon.vue";
-import { schedulerViews, type SchedulerNavId, type SchedulerState, type SchedulerStep } from "@/lib/schedule/scheduler-bridge";
+import { schedulerViews, type SchedulerNavId, type SchedulerState, type SchedulerStep } from "@/features/scheduling/scheduler-bridge";
 
 const props = defineProps<{ heading: string; role?: StaffRole }>();
 

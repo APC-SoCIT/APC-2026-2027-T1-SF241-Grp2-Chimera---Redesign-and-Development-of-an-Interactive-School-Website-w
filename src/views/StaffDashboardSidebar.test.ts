@@ -21,8 +21,8 @@ vi.mock("vue-router", () => ({ RouterLink: { props: ["to"], template: "<a><slot 
 vi.mock("@/lib/cms/config", () => ({ cmsPreviewEnabled: true, cmsDatabaseEnabled: false }));
 vi.mock("@/features/enrollment/registrar/RegistrarApplicationsPanel.vue", () => ({ default: { template: "<div>applications</div>" } }));
 // The workbench reports its open step and progress; the side panel asks it to open steps.
-vi.mock("@/components/TeacherSchedulePanel.vue", () => ({ default: { template: '<section><h2 id="teacher-schedule-heading">My class schedule</h2></section>' } }));
-vi.mock("@/components/CoordinatorSchedulerPanel.vue", () => ({
+vi.mock("@/features/scheduling/TeacherSchedulePanel.vue", () => ({ default: { template: '<section><h2 id="teacher-schedule-heading">My class schedule</h2></section>' } }));
+vi.mock("@/features/scheduling/CoordinatorSchedulerPanel.vue", () => ({
   default: defineComponent({
     emits: ["state"],
     setup(_props, { emit, expose }) {
