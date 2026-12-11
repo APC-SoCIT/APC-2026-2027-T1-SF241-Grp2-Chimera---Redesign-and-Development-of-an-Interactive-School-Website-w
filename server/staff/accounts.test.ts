@@ -7,7 +7,7 @@
 import type { createClient } from "@supabase/supabase-js";
 import request from "supertest";
 import { beforeEach, expect, it, vi } from "vitest";
-import { createStaffAccountsApi } from "./staff-accounts";
+import { createStaffAccountsApi } from "./accounts";
 
 const user = { id: "00000000-0000-4000-8000-000000000001" };
 const client = {

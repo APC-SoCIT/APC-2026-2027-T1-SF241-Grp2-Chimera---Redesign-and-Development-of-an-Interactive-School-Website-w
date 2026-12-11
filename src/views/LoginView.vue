@@ -7,7 +7,7 @@
 <script setup lang="ts">
 import { computed, nextTick, ref } from "vue";
 import { RouterLink, useRoute, useRouter } from "vue-router";
-import { signInStaff, staffDashboard } from "@/lib/staff-auth";
+import { signInStaff, staffDashboard } from "@/features/staff/auth";
 
 const router = useRouter();
 const route = useRoute();
