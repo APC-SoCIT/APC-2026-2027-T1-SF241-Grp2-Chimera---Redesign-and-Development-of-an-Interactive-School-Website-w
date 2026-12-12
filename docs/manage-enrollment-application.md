@@ -42,8 +42,8 @@ Form changes:
   Former school's name and address).
 
 No database change: requirement keys are unchanged, so checklist ticks already saved
-still apply. Redeploy the `send-application-status-email` edge function so emails use the
-new wording.
+still apply. Status emails are built by `server/status-email.ts` (Gmail), so the new wording
+ships with the backend deploy.
 
 ## Security
 
@@ -74,9 +74,9 @@ new wording.
    `ALLOWED_ORIGINS` (staff session and Origin check, SC-95), which are already set. Without the Gmail variables the
    Registrar sees "The status email could not be sent" and the attempt is audited as failed.
    Gmail allows about 500 messages a day. Replies go to the Registrar's address.
-3. **Old edge function.** `send-application-status-email` (Resend) is no longer called.
-   Resend's test sender only delivers to the Resend account owner, so applicants never
-   received it. Remove the function from Supabase once this change is live.
+3. **Old edge function.** `send-application-status-email` (Resend) was never reached by
+   applicants and its source was deleted in SC-95. If it is still deployed, remove it with
+   `supabase functions delete send-application-status-email` (operator step, not automatic).
 
 ## Undo
 
