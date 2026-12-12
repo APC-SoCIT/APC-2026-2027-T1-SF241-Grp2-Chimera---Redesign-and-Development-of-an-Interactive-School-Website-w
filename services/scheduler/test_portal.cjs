@@ -1,0 +1,22 @@
+const {test}=require('node:test');
+const assert=require('node:assert/strict');
+const {readFileSync}=require('node:fs');
+const {join}=require('node:path');
+const {runInNewContext}=require('node:vm');
+test('portal requests use the same-origin session cookie and never send or accept tokens',async()=>{
+  let receive;
+  const notices=[],calls=[];
+  const parent={postMessage:(...args)=>notices.push(args)};
+  const window={parent,location:{origin:'https://school.example'},addEventListener:(_name,handler)=>{receive=handler;}};
+  const fetch=async(...args)=>{calls.push(args);return {status:200};};
+  runInNewContext(readFileSync(join(__dirname,'web/portal.js'),'utf8'),{window,fetch,Headers});
+  receive({origin:'https://foreign.example',source:parent,data:{type:'SNCS_SCHEDULER_SESSION',active:true}});
+  receive({origin:window.location.origin,source:parent,data:{type:'SNCS_SCHEDULER_SESSION',active:true}});
+  await window.SNCSPortal.fetch('/api/workspaces',{headers:{Authorization:'Bearer forged'}});
+  assert.equal(calls[0][0],'/api/scheduler?path=%2Fapi%2Fworkspaces');
+  assert.equal(calls[0][1].headers.get('Authorization'),null);
+  assert.equal(calls[0][1].credentials,'same-origin');
+  receive({origin:window.location.origin,source:parent,data:{type:'SNCS_SCHEDULER_SESSION',active:false}});
+  await assert.rejects(window.SNCSPortal.fetch('/api/run?id=demo'),/session has ended/);
+  assert.equal(notices[0][0].type,'SNCS_SCHEDULER_READY');
+});

@@ -1,4 +1,31 @@
-# SNCS Management System
+# Chimera · SNCS School Web App
+### A clearer path from school information to enrollment.
+
+A team project for **Sto. Niño Catholic School Inc.**, combining a responsive
+public website, downloadable learning resources, and online enrollment
+applications.
+
+**[Explore the code](src)** · [Enrollment setup](docs/enrollment-setup.md) · [Implementation evidence](docs/verification/pb10-verification.md)
+
+![SNCS public website redesign](docs/verification/home-without-motto-card.png)
+
+## Project overview
+
+| Area | Implemented scope on this branch |
+| --- | --- |
+| Public website | School information, admissions guidance, news, events, and contact pages. |
+| Resource downloads | Public learning-resource PDFs served through Supabase Storage. |
+| Online enrollment | Applicant forms backed by an Express API, Turnstile, and Supabase persistence. |
+| Content structure | Typed models and selectors ready for future CMS integration. |
+
+**Stack:** Vue 3 · TypeScript · Vite · Node.js / Express · Supabase · Cloudflare Turnstile
+
+**Project context:** Collaborative academic work by Chimera / Group 2 at Asia
+Pacific College. This is Jan Sultan's fork; features and readiness are described
+for each branch. The [login contribution branch](https://github.com/achlys0165/APC-2026-2027-T1-SF241-Grp2-Chimera---Redesign-and-Development-of-an-Interactive-School-Website-w/tree/20261112_Jan_Login)
+contains separate work on staff access.
+
+## Implementation and setup
 
 This repository contains the Sto. Niño Catholic School (SNCS) management-system
 project, including **PB-10: Public Website Content**, **PB-11: Public Resource
@@ -21,12 +48,30 @@ The project follows the architecture proposed in the SSYSADD1 paper:
 - **Backend:** Node.js with Express (PB-12 enrollment API)
 - **Data and files:** Supabase PostgreSQL and public TLC PDFs in Supabase Storage;
   enrollment document uploads are disabled
-- **Authentication (future backlog):** Express-managed authentication and sessions
+- **Staff authentication:** Supabase Auth with role-checked staff routes
 - **Scheduling (future backlog):** a separate Python service using Google OR-Tools
 
-Staff authentication, Registrar screens, CMS, and scheduling remain future work.
+The browser-local CMS design preview is available at `/admin/content` when enabled;
+Admins open it from the Admin dashboard after signing in through the staff portal.
+See [CMS preview deployment](docs/cms-preview-deployment.md) for its setup.
+The Supabase staff portal starts at `/login`; its protected Admin dashboard is `/admin`.
+Registrar and Teacher dashboards retain their existing paths.
+See [staff login setup](docs/sc13-login-page.md) and
+[Registrar workflow](docs/manage-enrollment-application.md) for configuration.
+Shared CMS persistence and scheduling remain future work.
+
+An isolated [local scheduling preparation workbench](services/scheduler/README.md)
+now supports coordinator entry, SNCS Excel import preview, validation, CP-SAT
+generation, and local draft/publication testing. Academic Coordinators now open it
+from their signed-in dashboard through a role-checked API gateway. Scheduling
+storage remains in the Python service's SQLite database. See [coordinator setup](docs/coordinator-scheduling-setup.md)
+and [Sprint 3 scope and remaining school decisions](docs/scheduling-preparation.md).
 
 ## PB-10 public website
+
+The header search popup uses the existing CMS content source for public pages and
+announcements. See [public search and visibility](docs/public-search-review.md)
+for the required visibility migration, regression coverage, and local review scope.
 
 - Responsive Home, About, Campus, News, Events, Contact, and Admissions routes
 - Sourced school history, updated mission/vision, six core values, and separate motto
@@ -91,8 +136,9 @@ replace this data source while preserving the page components and enforcing the
 same `published` and `public` visibility contract. This frontend filter is not a
 database access policy: a future backend must return only public records and
 enforce authorization before sending data to the browser. Resource reads already
-use RLS and limited column grants. CMS editing screens, other Supabase content
-adapters, and staff authentication remain pending. PB-12 adds enrollment
+use RLS and limited column grants. The CMS design preview stores edits and
+uploaded images in each browser. Shared CMS content adapters and production
+staff authentication remain pending. PB-12 adds enrollment
 submission; live use requires the server configuration described above.
 
 ## Asset note

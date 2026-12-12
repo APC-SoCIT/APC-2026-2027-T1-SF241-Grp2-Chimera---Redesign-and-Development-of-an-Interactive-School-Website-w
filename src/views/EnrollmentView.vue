@@ -2,7 +2,10 @@
 import { computed, nextTick, onMounted, reactive, ref, watch } from 'vue';
 import { RouterLink } from 'vue-router';
 import EnrollmentCaptcha from '@/components/EnrollmentCaptcha.vue';
+import { addressFieldsFor, addressParts, completeAddress, outsidePhilippines, type AddressSelection } from '@/lib/enrollment/address';
 import { ageAt, schoolLevels, sectionsFor, todayInManila, validateApplication, type Application, type FieldErrors } from '@/lib/enrollment/form';
+import { checklistFor } from '@/lib/enrollment/checklist';
+import type { Requirement } from '@/lib/enrollment/requirements';
 
 type Config = { status: 'open' | 'closed'; schoolYear: string; siteKey: string; periodId: string | null };
 const config = ref<Config>();
@@ -13,6 +16,17 @@ const data = reactive<Application>({
   level: 'JHS',
 });
 const sections = computed(() => sectionsFor(data));
+const addressSelection = reactive<AddressSelection>({ region: '', province: '', city: '', barangay: '' });
+const addressLine = ref('');
+const addressFields = computed(() => addressFieldsFor(addressSelection));
+const hasForeignAddress = computed(() => addressSelection.region === outsidePhilippines);
+const otherOccupation = 'other';
+const occupations = [
+  'Accountant', 'Business owner', 'Construction worker', 'Driver', 'Engineer', 'Farmer',
+  'Healthcare worker', 'Homemaker', 'IT professional', 'Office worker', 'Overseas Filipino worker',
+  'Public servant', 'Retail or service worker', 'Retired', 'Teacher', 'Unemployed',
+];
+const occupationChoices = reactive<Record<string, string>>({});
 const errors = ref<FieldErrors>({});
 const reviewing = ref(false);
 const busy = ref(false);
@@ -25,6 +39,9 @@ const submissionId = ref(crypto.randomUUID());
 const errorSummary = ref<HTMLElement>();
 const reviewHeading = ref<HTMLElement>();
 const receiptHeading = ref<HTMLElement>();
+// What to bring: the same list the Registrar ticks, built from the applicant's answers.
+const checklist = computed(() => checklistFor(data));
+const receiptChecklist = ref<Requirement[]>([]);
 
 watch(() => data.level, () => { data.gradeLevel = ''; data.strand = ''; delete errors.value.gradeLevel; delete errors.value.strand; });
 watch(() => data.gradeLevel, () => { data.strand = ''; delete errors.value.strand; });
@@ -44,16 +61,45 @@ async function loadConfig() {
 }
 onMounted(loadConfig);
 async function focusErrors() { await nextTick(); errorSummary.value?.focus(); }
+function validatedApplication(schoolYear: string) {
+  const validated = validateApplication(data, schoolYear);
+  for (const [key, choice] of Object.entries(occupationChoices)) {
+    if (choice === otherOccupation && !validated.data[key]) {
+      validated.errors[key] = 'Enter the occupation you selected Other for.';
+    }
+  }
+  if (!data.address && !hasForeignAddress.value) {
+    validated.errors.address = 'Select a region, province if applicable, city or municipality, and barangay.';
+  }
+  return validated;
+}
 function validateField(key: string) {
   if (!config.value) return;
-  const error = validateApplication(data, config.value.schoolYear).errors[key];
+  const error = validatedApplication(config.value.schoolYear).errors[key];
   if (error) errors.value[key] = error;
   else delete errors.value[key];
 }
 function revalidateField(key: string) { if (errors.value[key]) validateField(key); }
+function updateAddress() {
+  data.address = completeAddress(addressSelection, addressFields.value, addressLine.value);
+  revalidateField('address');
+}
+function selectAddressPart(key: keyof AddressSelection, event: Event) {
+  const value = (event.target as HTMLSelectElement).value;
+  if (key === 'region' && (value === outsidePhilippines || hasForeignAddress.value)) addressLine.value = '';
+  addressSelection[key] = value;
+  for (const dependent of addressParts.slice(addressParts.indexOf(key) + 1)) addressSelection[dependent] = '';
+  updateAddress();
+}
+function selectOccupation(key: string, event: Event) {
+  const choice = (event.target as HTMLSelectElement).value;
+  occupationChoices[key] = choice;
+  data[key] = choice === otherOccupation ? '' : choice;
+  revalidateField(key);
+}
 function validateCurrentApplication(): boolean {
   if (!config.value) return false;
-  const validated = validateApplication(data, config.value.schoolYear);
+  const validated = validatedApplication(config.value.schoolYear);
   errors.value = validated.errors;
   if (Object.keys(errors.value).length) return false;
   Object.assign(data, validated.data);
@@ -93,9 +139,12 @@ async function submit() {
       return;
     }
     if (!result.reference || result.status !== 'Pending') throw new Error();
+    receiptChecklist.value = checklist.value;
     receipt.value = result;
     // Keep the receipt, discard personal details after confirmed persistence.
     Object.keys(data).forEach(key => delete data[key]);
+    for (const part of addressParts) addressSelection[part] = '';
+    addressLine.value = '';
     await nextTick(); receiptHeading.value?.focus();
   } catch {
     message.value = 'We could not confirm your submission. Keep this page open and retry with a new security check; your reference will be reused if it was already saved.';
@@ -108,7 +157,7 @@ async function submit() {
   <section class="enrollment-hero">
     <div class="container">
       <p class="eyebrow">Admissions · Pre-school, Elementary, Junior & Senior High School</p>
-      <h1>Start your next chapter.</h1>
+      <h1>SNCS admissions application</h1>
       <p>Apply to Sto. Niño Catholic School. Complete your details, review your application, and take the next step with our Registrar.</p>
     </div>
   </section>
@@ -142,6 +191,13 @@ async function submit() {
         <strong class="receipt-reference">{{ receipt.reference }}</strong>
         <p>Save or take a screenshot of this reference number.</p>
         <p>{{ receipt.message }}</p>
+        <div v-if="receiptChecklist.length" class="checklist-preview">
+          <h3>What to bring to the Registrar’s Office</h3>
+          <p>Bring these with your reference number. The Registrar checks each item when you visit.</p>
+          <ul>
+            <li v-for="item in receiptChecklist" :key="item.key">{{ item.label }}<span v-if="item.optional" class="optional"> (if applicable)</span></li>
+          </ul>
+        </div>
         <RouterLink class="button button-secondary" to="/contact">Registrar contact details</RouterLink>
       </div>
       <div v-else-if="config.status === 'closed'" class="enrollment-notice" role="status">
@@ -166,16 +222,62 @@ async function submit() {
             <legend><span>{{ String(index + 1).padStart(2, '0') }}</span> {{ section.title }}</legend>
             <p>{{ section.description }}</p>
             <div class="form-grid">
-              <div v-for="field in section.fields" :key="field.key" class="form-field" :class="{ 'field-wide': field.type === 'textarea' }">
-                <label :for="field.key">{{ field.label }} <span v-if="field.required" aria-hidden="true">*</span></label>
-                <select v-if="field.type === 'select'" :id="field.key" v-model="data[field.key]" :required="field.required" :aria-invalid="!!errors[field.key]" :aria-describedby="`${field.key}-help`" @blur="validateField(field.key)" @change="revalidateField(field.key)">
-                  <option value="" disabled>Select {{ field.label.toLowerCase() }}</option>
-                  <option v-for="option in field.options" :key="option" :value="option">{{ field.key === 'level' ? schoolLevels[option]?.label : option }}</option>
-                </select>
-                <textarea v-else-if="field.type === 'textarea'" :id="field.key" v-model="data[field.key]" :required="field.required" :maxlength="field.maxLength" rows="2" :aria-invalid="!!errors[field.key]" :aria-describedby="`${field.key}-help`" @blur="validateField(field.key)" @input="revalidateField(field.key)"></textarea>
-                <input v-else :id="field.key" v-model="data[field.key]" :type="field.type ?? 'text'" :required="field.required" :readonly="field.readOnly" :max="field.type === 'date' ? todayInManila() : field.type === 'number' ? 120 : undefined" :min="field.type === 'number' ? 0 : undefined" :maxlength="field.maxLength" :pattern="field.pattern" :inputmode="field.inputMode" :aria-invalid="!!errors[field.key]" :aria-describedby="`${field.key}-help`" @blur="validateField(field.key)" @input="revalidateField(field.key)" />
-                <small :id="`${field.key}-help`" :class="{ 'field-error': errors[field.key] }">{{ errors[field.key] || field.hint }}</small>
-              </div>
+              <template v-for="field in section.fields" :key="field.key">
+                <fieldset v-if="field.key === 'address'" :id="field.key" class="address-fields field-wide" tabindex="-1" :aria-describedby="errors.address ? 'address-help' : undefined">
+                  <legend>{{ field.label }} <span aria-hidden="true">*</span></legend>
+                  <div class="form-grid">
+                    <div v-for="part in addressFields" :key="part.key" class="form-field">
+                      <label :for="`address-${part.key}`">{{ part.label }}</label>
+                      <select
+                        :id="`address-${part.key}`" :value="addressSelection[part.key]" :disabled="!part.options.length"
+                        required :aria-invalid="!!errors.address && !addressSelection[part.key] && !!part.options.length"
+                        :aria-describedby="errors.address ? 'address-help' : undefined" @change="selectAddressPart(part.key, $event)"
+                      >
+                        <option value="" disabled>Select {{ part.label.toLowerCase() }}</option>
+                        <option v-for="option in part.options" :key="option.code" :value="option.code">{{ option.name }}</option>
+                      </select>
+                    </div>
+                    <div class="form-field field-wide">
+                      <label for="address-line">{{ hasForeignAddress ? 'Full address including country' : 'House number, street and subdivision (if applicable)' }}</label>
+                      <textarea
+                        id="address-line" v-model="addressLine" rows="2" :required="hasForeignAddress"
+                        :maxlength="field.maxLength"
+                        :aria-invalid="!!errors.address && (!!data.address || hasForeignAddress)"
+                        :aria-describedby="errors.address ? 'address-help' : undefined" @input="updateAddress" @blur="validateField('address')"
+                      ></textarea>
+                    </div>
+                  </div>
+                  <small v-if="errors.address" id="address-help" class="field-error">{{ errors.address }}</small>
+                </fieldset>
+                <div v-else class="form-field" :class="{ 'field-wide': field.type === 'textarea' }">
+                  <label :for="field.key">{{ field.label }} <span v-if="field.required" aria-hidden="true">*</span></label>
+                  <template v-if="field.key.endsWith('Occupation')">
+                    <select
+                      :id="field.key" :value="occupationChoices[field.key] ?? ''" :aria-invalid="!!errors[field.key]"
+                      :aria-describedby="`${field.key}-help`" @change="selectOccupation(field.key, $event)"
+                    >
+                      <option value="">Select occupation</option>
+                      <option v-for="occupation in occupations" :key="occupation" :value="occupation">{{ occupation }}</option>
+                      <option :value="otherOccupation">Other (please specify)</option>
+                    </select>
+                    <template v-if="occupationChoices[field.key] === otherOccupation">
+                      <label :for="`${field.key}-other`">Specify occupation <span aria-hidden="true">*</span></label>
+                      <input
+                        :id="`${field.key}-other`" v-model="data[field.key]" required :maxlength="field.maxLength"
+                        :aria-invalid="!!errors[field.key]" :aria-describedby="`${field.key}-help`"
+                        @blur="validateField(field.key)" @input="revalidateField(field.key)"
+                      />
+                    </template>
+                  </template>
+                  <select v-else-if="field.type === 'select'" :id="field.key" v-model="data[field.key]" :required="field.required" :aria-invalid="!!errors[field.key]" :aria-describedby="`${field.key}-help`" @blur="validateField(field.key)" @change="revalidateField(field.key)">
+                    <option value="" disabled>Select {{ field.label.toLowerCase() }}</option>
+                    <option v-for="option in field.options" :key="option" :value="option">{{ field.key === 'level' ? schoolLevels[option]?.label : option }}</option>
+                  </select>
+                  <textarea v-else-if="field.type === 'textarea'" :id="field.key" v-model="data[field.key]" :required="field.required" :maxlength="field.maxLength" rows="2" :aria-invalid="!!errors[field.key]" :aria-describedby="`${field.key}-help`" @blur="validateField(field.key)" @input="revalidateField(field.key)"></textarea>
+                  <input v-else :id="field.key" v-model="data[field.key]" :type="field.type ?? 'text'" :required="field.required" :readonly="field.readOnly" :max="field.type === 'date' ? todayInManila() : field.type === 'number' ? 120 : undefined" :min="field.type === 'number' ? 0 : undefined" :maxlength="field.maxLength" :pattern="field.pattern" :inputmode="field.inputMode" :aria-invalid="!!errors[field.key]" :aria-describedby="`${field.key}-help`" @blur="validateField(field.key)" @input="revalidateField(field.key)" />
+                  <small :id="`${field.key}-help`" :class="{ 'field-error': errors[field.key] }">{{ errors[field.key] || field.hint }}</small>
+                </div>
+              </template>
             </div>
           </fieldset>
           <div class="form-actions"><p>Your details are used to process this application.</p><button class="button button-secondary" type="submit">Review application →</button></div>
@@ -184,6 +286,13 @@ async function submit() {
           <div v-for="section in sections" :key="section.title" class="review-section">
             <h3>{{ section.title }}</h3>
             <dl><template v-for="field in section.fields" :key="field.key"><div><dt>{{ field.label }}</dt><dd>{{ (field.key === 'level' ? schoolLevels[data[field.key]]?.label : data[field.key]) || 'Not provided' }}</dd></div></template></dl>
+          </div>
+          <div v-if="checklist.length" class="review-section checklist-preview">
+            <h3>What to bring to the Registrar’s Office</h3>
+            <p>Based on your answers above. The Registrar checks each item when you visit.</p>
+            <ul>
+              <li v-for="item in checklist" :key="item.key">{{ item.label }}<span v-if="item.optional" class="optional"> (if applicable)</span></li>
+            </ul>
           </div>
           <label class="confirmation-check"><input id="confirmation" v-model="confirmed" type="checkbox" :disabled="busy" /> I confirm that the details are accurate and understand that I must visit the Registrar’s Office to continue enrollment.</label>
           <label class="confirmation-check"><input id="privacyConsent" v-model="privacyConsent" type="checkbox" :disabled="busy" :aria-invalid="!!errors.privacyConsent" /> I consent to Sto. Niño Catholic School collecting and using the personal information and documents I provide to process this enrollment application.</label>
@@ -230,6 +339,11 @@ async function submit() {
 .form-field input, .form-field select, .form-field textarea { width: 100%; min-height: 44px; padding: .7rem; border: 1px solid #bcafa4; border-radius: 4px; background: white; color: var(--ink); font: inherit; font-size: .95rem; }
 .form-field input[readonly] { background: #f5f2ed; }
 .form-field small { font-size: .78rem; color: var(--muted); }
+.address-fields { min-width: 0; margin: 0; padding: 0; border: 0; scroll-margin-top: 110px; }
+.address-fields > legend { margin-bottom: .75rem; font-size: .85rem; }
+.address-fields > legend span { margin-right: 0; }
+.address-fields > small { display: block; margin-top: .45rem; font-size: .78rem; }
+.form-field select:disabled { background: #f5f2ed; color: var(--muted); }
 .field-wide { grid-column: 1 / -1; }
 .enrollment-form :focus-visible { outline: 3px solid var(--gold-500); outline-offset: 3px; }
 .form-field [aria-invalid=true] { border-color: #ad2116; }
@@ -250,6 +364,12 @@ async function submit() {
 .captcha-area { min-height: 70px; }
 .receipt-label { font-size: .85rem; color: var(--muted); margin: 2rem 0 .5rem; }
 .receipt-reference { display: block; padding: 1rem; background: var(--cream-100); color: var(--red-800); overflow-wrap: anywhere; font-family: monospace; font-size: 1.15rem; }
+.checklist-preview { margin-top: 1.5rem; padding: 1rem 1.2rem; border: 1px solid var(--line); border-left: 4px solid var(--gold-500); background: var(--cream-50); }
+.checklist-preview h3 { margin: 0 0 .3rem; font-size: 1.05rem; }
+.checklist-preview p { margin: 0 0 .5rem; color: var(--muted); font-size: .88rem; }
+.checklist-preview ul { margin: 0; padding-left: 1.2rem; }
+.checklist-preview li { margin-top: .3rem; font-size: .92rem; }
+.checklist-preview .optional { color: var(--muted); }
 @media (max-width: 1000px) { .enrollment-layout { grid-template-columns: 220px minmax(0, 1fr); gap: 1.5rem; } }
 @media (max-width: 760px) { .enrollment-layout { grid-template-columns: 1fr; } .enrollment-aside { position: static; } .enrollment-note { display: none; } .enrollment-steps { gap: .8rem; } }
 @media (max-width: 480px) { .form-grid, .review-section dl { grid-template-columns: 1fr; } .form-actions { flex-direction: column; align-items: stretch; } .enrollment-hero { padding: 3rem 0; } }

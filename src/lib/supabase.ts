@@ -2,23 +2,30 @@
  * Author: gemillan321 | Email: miles.gemillan77@gmail.com
  * Created Date: 20261002
  * Modified by: Jan Sultan | Email: jgsultan@student.apc.edu.ph
- * Modified Date: 20261113
+ * Modified Date: 20261212 (SC-95: staff sign-in moved to the backend; anonymous public reads only)
  */
 import { createClient, type SupabaseClient } from "@supabase/supabase-js";
 
 let publicClient: SupabaseClient | undefined;
-let staffClient: SupabaseClient | undefined;
 
 function browserConfig() {
   const url = import.meta.env.VITE_SUPABASE_URL;
   const key = import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY;
-  if (typeof url !== "string" || !/^https:\/\/[a-z0-9]+\.supabase\.co\/?$/.test(url)
-    || typeof key !== "string" || !key.startsWith("sb_publishable_")) {
+  // Local acceptance tests use a real Supabase stack on loopback. This exception is
+  // removed from production builds and never accepts arbitrary HTTP hosts.
+  const local = import.meta.env.DEV && typeof url === "string"
+    && /^http:\/\/(?:127\.0\.0\.1|localhost):[1-9][0-9]{0,4}\/?$/.test(url);
+  const hosted = typeof url === "string" && /^https:\/\/[a-z0-9]+\.supabase\.co\/?$/.test(url);
+  if ((!local && !hosted) || typeof key !== "string" || !key.startsWith("sb_publishable_")) {
     throw new Error("Supabase browser configuration is unavailable.");
   }
   return { url, key };
 }
 
+/**
+ * Anonymous client for public reads (published resources, public website content, public file
+ * URLs) and for uploading to a URL the backend has already signed. It never holds a staff session.
+ */
 export function getPublicSupabaseClient(): SupabaseClient {
   if (publicClient) return publicClient;
   const { url, key } = browserConfig();
@@ -31,13 +38,4 @@ export function getPublicSupabaseClient(): SupabaseClient {
     },
   });
   return publicClient;
-}
-
-export function getStaffSupabaseClient(): SupabaseClient {
-  if (staffClient) return staffClient;
-  const { url, key } = browserConfig();
-  staffClient = createClient(url, key, {
-    auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: false },
-  });
-  return staffClient;
 }

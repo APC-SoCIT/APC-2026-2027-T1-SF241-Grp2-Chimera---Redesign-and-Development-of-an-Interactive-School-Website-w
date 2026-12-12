@@ -5,10 +5,9 @@
 <script setup lang="ts">
 import { ref } from "vue";
 import { RouterLink, useRouter } from "vue-router";
-import { getStaffSupabaseClient } from "@/lib/supabase";
+import { completeStaffPasswordChange, signOutStaff } from "@/lib/staff-auth";
 
 const router = useRouter();
-const { auth } = getStaffSupabaseClient();
 const temporary = ref("");
 const password = ref("");
 const confirmation = ref("");
@@ -26,22 +25,14 @@ async function changePassword() {
   }
   busy.value = true;
   try {
-    const { data: { session } } = await auth.getSession();
-    if (!session) {
-      feedback.value = "Sign in again to change your password.";
+    // SC-95: the backend checks the temporary password, revokes every session and issues a new one.
+    const result = await completeStaffPasswordChange(temporary.value, password.value);
+    if (!result.ok) {
+      feedback.value = result.message;
       return;
     }
-    const response = await fetch("/api/staff/accounts", {
-      method: "POST",
-      headers: { "Content-Type": "application/json", Authorization: `Bearer ${session.access_token}` },
-      body: JSON.stringify({ action: "complete-password-change", temporaryPassword: temporary.value, password: password.value }),
-    });
-    if (!response.ok) {
-      const result = await response.json().catch(() => null);
-      feedback.value = result?.message ?? "Could not update the password. Sign in again to retry.";
-      return;
-    }
-    await auth.signOut({ scope: "local" }).catch(() => {});
+    // Keep the existing flow: sign in again with the new password.
+    await signOutStaff().catch(() => {});
     await router.replace({ name: "login", query: { passwordChanged: "1" } });
   } catch {
     feedback.value = "Could not verify the password change. Sign in again and check your access.";
