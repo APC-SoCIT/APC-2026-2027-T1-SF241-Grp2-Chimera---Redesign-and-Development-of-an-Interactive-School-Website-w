@@ -2,9 +2,9 @@
 import { onBeforeUnmount, onMounted, ref } from "vue";
 import type { PDFDocumentLoadingTask, RenderTask } from "pdfjs-dist";
 import workerUrl from "pdfjs-dist/build/pdf.worker.min.mjs?url";
-import { publicResourceUrl } from "@/lib/resources/api";
-import { readPdf } from "@/lib/resources/download";
-import type { PublicResource } from "@/lib/resources/model";
+import { publicResourceUrl } from "./api";
+import { readPdf } from "./download";
+import type { PublicResource } from "./model";
 
 const props = defineProps<{ resource: PublicResource }>();
 const cover = ref<HTMLElement | null>(null);

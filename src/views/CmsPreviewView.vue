@@ -9,7 +9,7 @@ import { useCmsWorkspace } from "@/lib/cms/workspace";
 import { getStaffSupabaseClient } from "@/lib/supabase";
 import type { CmsImageAssets } from "@/lib/cms/images";
 import type { PublicationStatus } from "@/lib/content/model";
-import { formatFileSize } from "@/lib/resources/model";
+import { formatFileSize } from "@/features/resources/model";
 import "@/assets/cms-preview.css";
 
 type Section = "overview" | "content" | "trash" | ItemType;
