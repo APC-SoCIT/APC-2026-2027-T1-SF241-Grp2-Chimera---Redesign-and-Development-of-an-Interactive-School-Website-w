@@ -3,7 +3,7 @@ import multer from 'multer';
 import { createHmac } from 'node:crypto';
 import ipaddr from 'ipaddr.js';
 import { ServiceError } from './service-error.js';
-import { validateApplication, type Application } from '../src/lib/enrollment/form.js';
+import { validateApplication, type Application } from '../shared/enrollment/form.js';
 
 export type Period = { status: 'open' | 'closed'; schoolYear: string; periodId: string | null };
 export type Receipt = { reference: string; created: boolean };

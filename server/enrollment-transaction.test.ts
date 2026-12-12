@@ -4,7 +4,7 @@ import { PGlite } from '@electric-sql/pglite';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { validApplication } from '../src/lib/enrollment/fixtures';
 import { saveEnrollment, type TransactionClient } from './enrollment-transaction';
-import type { Application } from '../src/lib/enrollment/form';
+import type { Application } from '../shared/enrollment/form';
 
 describe('PB-12 transaction against the unchanged team schema', () => {
   let db: PGlite;
