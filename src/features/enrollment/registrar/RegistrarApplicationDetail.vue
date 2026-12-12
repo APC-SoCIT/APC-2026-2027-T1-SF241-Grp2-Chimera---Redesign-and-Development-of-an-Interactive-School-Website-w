@@ -13,8 +13,8 @@ import { computed, nextTick, onMounted, onUnmounted, ref, watch } from "vue";
 import {
   applicationStatuses, getApplication, processingStatuses, RegistrarError, sendStatusEmail, setRequirement, updateStatus,
   type ApplicationDetail, type ProcessingStatus,
-} from "@/lib/enrollment/registrar";
-import { buildPrintDocument, openPrintableDocument, printDocument } from "@/lib/enrollment/print-form";
+} from "./api";
+import { buildPrintDocument, openPrintableDocument, printDocument } from "./print-form";
 import { requirementsFor, splitChecklist, summarizeChecklist } from "@/lib/enrollment/requirements";
 
 const props = defineProps<{ reference: string; hasPrevious: boolean; hasNext: boolean }>();

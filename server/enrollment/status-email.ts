@@ -9,7 +9,7 @@
 import express, { type Request, type Response } from "express";
 import nodemailer from "nodemailer";
 import { createClient } from "@supabase/supabase-js";
-import { requirementsFor, splitChecklist, type ApplicantProfile } from "../supabase/functions/_shared/requirements.js";
+import { requirementsFor, splitChecklist, type ApplicantProfile } from "../../supabase/functions/_shared/requirements.js";
 
 export type OutgoingEmail = { from: string; to: string; replyTo: string; subject: string; text: string; html: string };
 export type SendMail = (message: OutgoingEmail) => Promise<unknown>;

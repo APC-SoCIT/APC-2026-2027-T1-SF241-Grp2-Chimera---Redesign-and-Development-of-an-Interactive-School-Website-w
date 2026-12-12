@@ -4,7 +4,7 @@
  */
 import request from "supertest";
 import { describe, expect, it, vi } from "vitest";
-import { requirementsFor } from "../supabase/functions/_shared/requirements.js";
+import { requirementsFor } from "../../supabase/functions/_shared/requirements.js";
 import { buildStatusEmail, createStatusEmailApi, type SendMail } from "./status-email.js";
 
 const env = {

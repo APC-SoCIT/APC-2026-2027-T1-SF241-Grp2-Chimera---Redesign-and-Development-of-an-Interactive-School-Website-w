@@ -19,7 +19,7 @@ import { RouterLink, useRoute, useRouter, type RouteLocationRaw } from "vue-rout
 import { getStaffSupabaseClient } from "@/lib/supabase";
 import { getStaffPortalRole, type StaffRole } from "@/lib/staff-auth";
 import StaffAccountsPanel from "@/components/StaffAccountsPanel.vue";
-import RegistrarApplicationsPanel from "@/components/RegistrarApplicationsPanel.vue";
+import RegistrarApplicationsPanel from "@/features/enrollment/registrar/RegistrarApplicationsPanel.vue";
 import CoordinatorSchedulerPanel from "@/components/CoordinatorSchedulerPanel.vue";
 import TeacherSchedulePanel from "@/components/TeacherSchedulePanel.vue";
 import { cmsDatabaseEnabled, cmsPreviewEnabled } from "@/lib/cms/config";

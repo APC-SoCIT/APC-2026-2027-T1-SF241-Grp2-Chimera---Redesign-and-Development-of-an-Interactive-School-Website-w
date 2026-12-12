@@ -14,7 +14,7 @@ import RegistrarApplicationDetail from "./RegistrarApplicationDetail.vue";
 import {
   applicationStatuses, countApplicationsByStatus, RegistrarError, searchApplications, searchPageSize,
   type ApplicationFilters, type ApplicationStatus, type ApplicationSummary, type StatusCount,
-} from "@/lib/enrollment/registrar";
+} from "./api";
 
 const props = defineProps<{ staffName?: string }>();
 
