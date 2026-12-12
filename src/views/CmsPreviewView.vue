@@ -6,7 +6,8 @@ import CmsIcon from "@/components/cms/CmsIcon.vue";
 import CmsTrash from "@/components/cms/CmsTrash.vue";
 import { blankItem, demoAdmin, formatCmsDate, itemLabels, type CmsItem, type ItemType } from "@/lib/cms/preview";
 import { useCmsWorkspace } from "@/lib/cms/workspace";
-import { getStaffSupabaseClient } from "@/lib/supabase";
+import { getStaffSession, signOutStaff } from "@/lib/staff-auth";
+import { staffClient } from "@/lib/staff-api";
 import type { CmsImageAssets } from "@/lib/cms/images";
 import type { PublicationStatus } from "@/lib/content/model";
 import { formatFileSize } from "@/lib/resources/model";
@@ -82,16 +83,14 @@ onMounted(async () => {
   const match = navigation.find((entry) => entry.id === requested);
   if (match) section.value = match.id;
   try {
-    const { data: { session } } = await getStaffSupabaseClient().auth.getSession();
-    const provisioning = session?.user?.app_metadata?.chimera_staff_provisioning as { full_name?: unknown } | undefined;
-    const name = typeof provisioning?.full_name === "string" ? provisioning.full_name.trim() : "";
-    staffName.value = name || session?.user?.email || demoAdmin;
+    const session = await getStaffSession();
+    staffName.value = session?.user.fullName.trim() || session?.user.email || demoAdmin;
   } catch {
     // Keep the generic name; the route guard has already verified Admin access.
   }
   try {
     // The same check the dashboard's staff list makes: only Admins who manage staff accounts may list them.
-    const { error } = await getStaffSupabaseClient().rpc("list_staff_accounts", { p_offset: 0 });
+    const { error } = await staffClient().rpc("list_staff_accounts", { p_offset: 0 });
     canManageAccounts.value = !error;
   } catch {
     canManageAccounts.value = false;
@@ -101,7 +100,7 @@ onMounted(async () => {
 async function signOut() {
   signingOut.value = true;
   try {
-    await getStaffSupabaseClient().auth.signOut();
+    await signOutStaff();
   } catch {
     // Leave the workspace even if the network request fails.
   }

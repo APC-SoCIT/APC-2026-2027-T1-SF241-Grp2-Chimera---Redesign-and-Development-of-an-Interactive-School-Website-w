@@ -9,7 +9,7 @@ import TeacherSchedulePanel from "./TeacherSchedulePanel.vue";
 import { formatTime, groupByDay, weeklyMinutes, type ScheduleEntry } from "@/lib/schedule/teacher-schedule";
 
 const client = vi.hoisted(() => ({ rpc: vi.fn() }));
-vi.mock("@/lib/supabase", () => ({ getStaffSupabaseClient: () => client }));
+vi.mock("@/lib/staff-api", async (importOriginal) => ({ ...(await importOriginal<typeof import("@/lib/staff-api")>()), staffClient: () => client }));
 
 const entry = (overrides: Partial<ScheduleEntry>): ScheduleEntry => ({
   day_of_week: 1, start_time: "08:00", end_time: "09:00", subject: "Filipino 7", section: "G7 - Our Lady of Guadalupe",

@@ -1,14 +1,15 @@
-/* Browser-only bridge: the staff dashboard supplies its current session in memory. */
+/* Browser-only bridge: the staff dashboard tells the workbench when its session is verified.
+   SC-95: requests carry the HttpOnly session cookie (same origin); no token is ever passed here. */
 (function () {
   'use strict';
-  let token = '';
+  let active = false;
   let ready;
   const sessionReady = new Promise(resolve => { ready = resolve; });
   const origin = window.location.origin;
   window.addEventListener('message',event => {
     if (event.origin !== origin || event.source !== window.parent || event.data?.type !== 'SNCS_SCHEDULER_SESSION') return;
-    token = typeof event.data.token === 'string' ? event.data.token : '';
-    if (token) ready();
+    active = event.data.active === true;
+    if (active) ready();
   });
   window.parent.postMessage({type:'SNCS_SCHEDULER_READY'},origin);
   function endpoint(path) {
@@ -18,10 +19,10 @@
     assetURL: name => '/api/scheduler?asset='+encodeURIComponent(name),
     async fetch(path,options={}) {
       await sessionReady;
-      if (!token) throw new Error('Your staff session has ended. Sign in again.');
+      if (!active) throw new Error('Your staff session has ended. Sign in again.');
       const headers = new Headers(options.headers);
-      headers.set('Authorization','Bearer '+token);
-      const response = await fetch(endpoint(path),{...options,headers});
+      headers.delete('Authorization');
+      const response = await fetch(endpoint(path),{...options,headers,credentials:'same-origin'});
       if ([401,403].includes(response.status)) window.parent.postMessage({type:'SNCS_SCHEDULER_ACCESS_DENIED'},origin);
       return response;
     },

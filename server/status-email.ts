@@ -8,7 +8,10 @@
  */
 import express, { type Request, type Response } from "express";
 import nodemailer from "nodemailer";
-import { createClient } from "@supabase/supabase-js";
+// SC-95: the Registrar is identified by the backend session cookie; the database functions run
+// as that Registrar (auth.uid() via request.jwt.claims) through AuthStore.callAsStaff.
+import { authDepsFromEnv, callStaffFunction, functionErrorResponse, resolveAuthDeps, type AuthDeps, type AuthDepsSource } from "./auth/index.js";
+import { accessFor, isAllowedWrite, loadSession } from "./auth/session.js";
 import { requirementsFor, splitChecklist, type ApplicantProfile } from "../supabase/functions/_shared/requirements.js";
 
 export type OutgoingEmail = { from: string; to: string; replyTo: string; subject: string; text: string; html: string };
@@ -104,19 +107,27 @@ export function gmailSender(user: string, appPassword: string): SendMail {
   return (message) => transport.sendMail(message);
 }
 
-export function createStatusEmailApi(env = process.env, makeClient = createClient, makeSender = gmailSender) {
+export function createStatusEmailApi(env = process.env, auth: AuthDepsSource = () => authDepsFromEnv(env), makeSender = gmailSender) {
   const app = express();
   app.disable("x-powered-by");
+  let deps: AuthDeps | undefined;
   app.post("/api/staff/status-email", express.json({ limit: "1kb" }), async (req: Request, res: Response) => {
     res.set("Cache-Control", "no-store");
-    const token = /^Bearer (\S+)$/i.exec(req.get("authorization") ?? "")?.[1];
-    if (!token) { res.status(401).json({ message: "Sign in as a Registrar." }); return; }
+    let session;
+    try {
+      deps ??= resolveAuthDeps(auth);
+      session = await loadSession(deps.store, deps.config, req);
+    } catch {
+      res.status(503).json({ message: "Email service is not configured." }); return;
+    }
+    if (!session) { res.status(401).json({ message: "Sign in as a Registrar." }); return; }
+    if (accessFor(session) !== "registrar") { res.status(403).json({ message: "Registrar access required." }); return; }
+    if (!isAllowedWrite(deps.config, req)) { res.status(403).json({ message: "This request must come from the school website." }); return; }
+    const store = deps.store;
 
-    const url = env.SUPABASE_URL;
-    const key = env.SUPABASE_PUBLISHABLE_KEY;
     const gmailUser = env.GMAIL_USER;
     const gmailPassword = env.GMAIL_APP_PASSWORD;
-    if (!url || !key || !gmailUser || !gmailPassword) {
+    if (!gmailUser || !gmailPassword) {
       res.status(503).json({ message: "Email service is not configured." }); return;
     }
 
@@ -125,14 +136,16 @@ export function createStatusEmailApi(env = process.env, makeClient = createClien
       res.status(400).json({ message: "Invalid reference number." }); return;
     }
 
-    // Use the caller's session so the database rechecks the Registrar role.
-    const db = makeClient(url, key, {
-      global: { headers: { Authorization: `Bearer ${token}` } },
-      auth: { persistSession: false, autoRefreshToken: false },
-    });
-    const { data: application, error } = await db.rpc("get_registrar_application", { p_reference: reference });
-    if (error?.code === "42501") { res.status(403).json({ message: "Registrar access required." }); return; }
-    if (error) { res.status(503).json({ message: "Could not read the application." }); return; }
+    // Run as the caller so the database rechecks the Registrar role.
+    let application: unknown;
+    try {
+      application = await callStaffFunction(store, session, "get_registrar_application", { p_reference: reference });
+    } catch (error) {
+      const mapped = functionErrorResponse(error);
+      if (mapped?.body.code === "42501") { res.status(403).json({ message: "Registrar access required." }); return; }
+      if (mapped?.body.code === "P0002") { res.status(404).json({ message: "Application not found." }); return; }
+      res.status(503).json({ message: "Could not read the application." }); return;
+    }
     if (!application) { res.status(404).json({ message: "Application not found." }); return; }
 
     const { subject, text, html } = buildStatusEmail(application as Application);
@@ -149,7 +162,8 @@ export function createStatusEmailApi(env = process.env, makeClient = createClien
       sent = false;
     }
     // Audit every attempt with the acting Registrar.
-    await db.rpc("record_status_email", { p_reference: reference, p_status: (application as Application).status, p_sent: sent });
+    await callStaffFunction(store, session, "record_status_email",
+      { p_reference: reference, p_status: (application as Application).status, p_sent: sent }).catch(() => {});
     if (!sent) { res.status(502).json({ message: "The email could not be sent." }); return; }
     res.json({ success: true });
   });

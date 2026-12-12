@@ -12,4 +12,6 @@ publicHoistPattern:
   - "@supabase/auth-js"
 
 allowBuilds:
+  # argon2 ships N-API prebuilds (incl. linux-x64 for Vercel); no node-gyp build needed.
+  argon2: false
   esbuild: true

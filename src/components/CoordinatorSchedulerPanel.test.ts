@@ -2,16 +2,19 @@
 import {mount} from '@vue/test-utils';
 import {expect,it,vi} from 'vitest';
 import CoordinatorSchedulerPanel from './CoordinatorSchedulerPanel.vue';
+// Modified by: Jan Sultan (Date: 20261212): SC-95, cookie session; the frame never receives a token.
 
-it('sends the current session only to its own same-origin frame and renews it on refresh',async()=>{
-  const panel=mount(CoordinatorSchedulerPanel,{props:{accessToken:'first-token'},attachTo:document.body});
+it('tells only its own same-origin frame that the cookie session is active, again after each re-check',async()=>{
+  const panel=mount(CoordinatorSchedulerPanel,{props:{sessionKey:'1:academic_coordinator'},attachTo:document.body});
   try {
     const frame=panel.get('iframe').element as HTMLIFrameElement;
     const send=vi.spyOn(frame.contentWindow!,'postMessage');
     await panel.get('iframe').trigger('load');
-    expect(send).toHaveBeenLastCalledWith({type:'SNCS_SCHEDULER_SESSION',token:'first-token'},window.location.origin);
-    await panel.setProps({accessToken:'refreshed-token'});
-    expect(send).toHaveBeenLastCalledWith({type:'SNCS_SCHEDULER_SESSION',token:'refreshed-token'},window.location.origin);
+    expect(send).toHaveBeenLastCalledWith({type:'SNCS_SCHEDULER_SESSION',active:true},window.location.origin);
+    expect(JSON.stringify(send.mock.calls)).not.toMatch(/token/i); // no credential crosses into the frame
+    send.mockClear();
+    await panel.setProps({sessionKey:'2:academic_coordinator'});
+    expect(send).toHaveBeenLastCalledWith({type:'SNCS_SCHEDULER_SESSION',active:true},window.location.origin);
     window.dispatchEvent(new MessageEvent('message',{origin:'https://foreign.example',source:frame.contentWindow,data:{type:'SNCS_SCHEDULER_ACCESS_DENIED'}}));
     await panel.vm.$nextTick();expect(panel.find('iframe').exists()).toBe(true);
     window.dispatchEvent(new MessageEvent('message',{origin:window.location.origin,source:frame.contentWindow,data:{type:'SNCS_SCHEDULER_ACCESS_DENIED'}}));
@@ -21,7 +24,7 @@ it('sends the current session only to its own same-origin frame and renews it on
 
 // Gian Mandac, 20261124: the dashboard side panel opens workbench steps and follows their progress.
 it('opens workbench steps and reports the workbench state from its own frame only',async()=>{
-  const panel=mount(CoordinatorSchedulerPanel,{props:{accessToken:'token'},attachTo:document.body});
+  const panel=mount(CoordinatorSchedulerPanel,{props:{sessionKey:'1:academic_coordinator'},attachTo:document.body});
   try {
     const frame=panel.get('iframe').element as HTMLIFrameElement;
     const send=vi.spyOn(frame.contentWindow!,'postMessage');

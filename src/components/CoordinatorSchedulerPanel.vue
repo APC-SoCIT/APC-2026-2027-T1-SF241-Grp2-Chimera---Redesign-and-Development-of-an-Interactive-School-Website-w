@@ -1,12 +1,15 @@
 <!--
   Modified by: Gian Mandac (staff dashboard side panel opens workbench steps; frame grows with its page)
   Modified Date: 20261124
+  Modified by: Jan Sultan (SC-95: the workbench uses the HttpOnly session cookie; no token is passed)
+  Modified Date: 20261212
 -->
 <script setup lang="ts">
 import { onMounted, onUnmounted, ref, watch } from 'vue';
 import type { SchedulerState } from '@/lib/schedule/scheduler-bridge';
 
-const props=defineProps<{accessToken:string}>();
+// sessionKey changes whenever the dashboard re-verifies access; it is not a credential.
+const props=defineProps<{sessionKey:string}>();
 const emit=defineEmits<{ state: [state: SchedulerState] }>();
 const frame=ref<HTMLIFrameElement>();
 const denied=ref(false);
@@ -14,7 +17,7 @@ const reload=ref(0);
 // The workbench reports its page height, so the dashboard scrolls instead of the frame.
 const height=ref<number>();
 function sendSession() {
-  frame.value?.contentWindow?.postMessage({type:'SNCS_SCHEDULER_SESSION',token:props.accessToken},window.location.origin);
+  if (props.sessionKey) frame.value?.contentWindow?.postMessage({type:'SNCS_SCHEDULER_SESSION',active:true},window.location.origin);
 }
 function receive(event: MessageEvent) {
   if (event.origin!==window.location.origin || event.source!==frame.value?.contentWindow) return;
@@ -31,7 +34,7 @@ function showView(view: string) {
   frame.value?.contentWindow?.postMessage({type:'SNCS_SCHEDULER_SHOW',view},window.location.origin);
 }
 defineExpose({ showView });
-watch(()=>props.accessToken,()=>{
+watch(()=>props.sessionKey,()=>{
   if (denied.value) {denied.value=false;reload.value++;}
   sendSession();
 });

@@ -7,10 +7,10 @@ import { flushPromises, mount } from "@vue/test-utils";
 import { afterEach, expect, it, vi } from "vitest";
 import RegistrarApplicationDetail from "./RegistrarApplicationDetail.vue";
 
-const client = vi.hoisted(() => ({ rpc: vi.fn(), auth: { getSession: vi.fn() } }));
+const client = vi.hoisted(() => ({ rpc: vi.fn() }));
 const sendEmail = vi.hoisted(() => vi.fn());
 vi.stubGlobal("fetch", sendEmail);
-vi.mock("@/lib/supabase", () => ({ getStaffSupabaseClient: () => client }));
+vi.mock("@/lib/staff-api", async (importOriginal) => ({ ...(await importOriginal<typeof import("@/lib/staff-api")>()), staffClient: () => client }));
 
 const application = {
   id: 1, reference_no: "SNCS-TEST01", school_year: "2026-2027", department: "jhs", applicant_type: "new",
@@ -60,7 +60,6 @@ it("saves a status only after confirmation and emails only after the Registrar c
   client.rpc.mockImplementation(async (name: string) => name === "get_registrar_application"
     ? { data: structuredClone(application), error: null }
     : { data: { status: "incomplete", registrar_remarks: "Bring the report card", changed: true }, error: null });
-  client.auth.getSession.mockResolvedValue({ data: { session: { access_token: "registrar-token" } }, error: null });
   sendEmail.mockResolvedValue(new Response(JSON.stringify({ success: true }), { status: 200 }));
   const wrapper = mountDetail();
   try {
@@ -90,7 +89,8 @@ it("saves a status only after confirmation and emails only after the Registrar c
     await flushPromises();
     expect(sendEmail).toHaveBeenCalledWith("/api/staff/status-email", expect.objectContaining({
       method: "POST",
-      headers: expect.objectContaining({ Authorization: "Bearer registrar-token" }),
+      credentials: "same-origin",
+      headers: expect.not.objectContaining({ Authorization: expect.anything() }),
       body: JSON.stringify({ reference_no: "SNCS-TEST01" }),
     }));
     expect(wrapper.text()).toContain("Status email sent to test@example.com");

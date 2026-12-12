@@ -5,7 +5,7 @@
  * Undo and Redo work in both; in the database they are replayed as ordinary changes.
  */
 import { ref, shallowRef, type Ref, type ShallowRef } from "vue";
-import { getStaffSupabaseClient } from "@/lib/supabase";
+import { staffClient } from "@/lib/staff-api";
 import { cmsDatabaseEnabled } from "./config";
 import { applyItemState, CmsError, loadWorkspace, removeItem } from "./database";
 import { permanentlyRemoveItem, recordChange, stepHistory, type CmsChange, type CmsLibrary } from "./history";
@@ -63,7 +63,7 @@ function databaseWorkspace(): CmsWorkspace {
   const library = databaseLibrary;
   const loading = ref(true);
   const loadError = ref("");
-  const client = () => getStaffSupabaseClient();
+  const client = () => staffClient();
 
   async function load() {
     loading.value = true;

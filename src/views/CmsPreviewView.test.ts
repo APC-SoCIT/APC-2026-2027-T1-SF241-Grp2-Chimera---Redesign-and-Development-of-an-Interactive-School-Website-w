@@ -8,15 +8,16 @@ import { useCmsLibrary, writeCmsLibrary } from "@/lib/cms/store";
 
 // The route guard verifies Admin access before this view opens; here the signed-in Admin is mocked.
 const replace = vi.fn();
-const signOut = vi.fn().mockResolvedValue({ error: null });
+const signOut = vi.hoisted(() => vi.fn().mockResolvedValue(undefined));
 vi.mock("vue-router", async (importOriginal) => ({ ...(await importOriginal<typeof import("vue-router")>()), useRouter: () => ({ replace }) }));
-vi.mock("@/lib/supabase", () => ({
-  getStaffSupabaseClient: () => ({
-    auth: {
-      getSession: async () => ({ data: { session: { user: { email: "ana@example.com", app_metadata: { chimera_staff_provisioning: { full_name: "Ana Reyes" } } } } } }),
-      signOut,
-    },
-  }),
+vi.mock("@/lib/staff-auth", () => ({
+  getStaffSession: async () => ({ access: "admin", expiresAt: new Date(Date.now() + 3_600_000).toISOString(),
+    user: { id: "1", subject: "s", email: "ana@example.com", fullName: "Ana Reyes", role: "admin", isProtectedAdmin: false } }),
+  signOutStaff: signOut,
+}));
+vi.mock("@/lib/staff-api", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@/lib/staff-api")>()),
+  staffClient: () => ({ rpc: async () => ({ data: [], error: null }) }),
 }));
 
 describe("Trash removal confirmation", () => {

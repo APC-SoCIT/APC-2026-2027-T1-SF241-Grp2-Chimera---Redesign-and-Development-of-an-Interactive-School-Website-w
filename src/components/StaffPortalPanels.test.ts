@@ -10,8 +10,8 @@ import { afterEach, expect, it, vi } from "vitest";
 import RegistrarApplicationsPanel from "./RegistrarApplicationsPanel.vue";
 import StaffAccountsPanel from "./StaffAccountsPanel.vue";
 
-const client = vi.hoisted(() => ({ rpc: vi.fn(), auth: { getSession: vi.fn() } }));
-vi.mock("@/lib/supabase", () => ({ getStaffSupabaseClient: () => client }));
+const client = vi.hoisted(() => ({ rpc: vi.fn() }));
+vi.mock("@/lib/staff-api", async (importOriginal) => ({ ...(await importOriginal<typeof import("@/lib/staff-api")>()), staffClient: () => client }));
 
 afterEach(() => {
   vi.resetAllMocks();
@@ -23,7 +23,6 @@ it.each(["registrar", "academic_coordinator"])("creates a %s account and display
     data: [{ id: "1", full_name: "Registrar Example", email: "registrar@example.com", role, account_status: "active" }],
     error: null,
   });
-  client.auth.getSession.mockResolvedValue({ data: { session: { access_token: "test-token" } }, error: null });
   const request = vi.fn().mockResolvedValue({ ok: true });
   vi.stubGlobal("fetch", request);
   const wrapper = mount(StaffAccountsPanel);
@@ -37,7 +36,8 @@ it.each(["registrar", "academic_coordinator"])("creates a %s account and display
     await flushPromises();
     expect(request).toHaveBeenCalledWith("/api/staff/accounts", expect.objectContaining({
       method: "POST",
-      headers: expect.objectContaining({ Authorization: "Bearer test-token" }),
+      credentials: "same-origin",
+      headers: expect.not.objectContaining({ Authorization: expect.anything() }),
       body: expect.stringContaining(`"role":"${role}"`),
     }));
     expect(wrapper.get("tbody").text()).toContain("Registrar Example");

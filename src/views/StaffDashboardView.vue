@@ -11,13 +11,13 @@
   Modified Date: 20261124
   Modified by: Gian Mandac (shorter side panel for each role; campus banner and summary cards on every dashboard)
   Modified Date: 20261125
+  Modified by: Jan Sultan (SC-95: backend session cookie replaces the Supabase Auth listener and tokens)
+  Modified Date: 20261212
 -->
 <script setup lang="ts">
 import { computed, nextTick, onMounted, onUnmounted, ref, watch } from "vue";
-import type { Session } from "@supabase/supabase-js";
 import { RouterLink, useRoute, useRouter, type RouteLocationRaw } from "vue-router";
-import { getStaffSupabaseClient } from "@/lib/supabase";
-import { getStaffPortalRole, type StaffRole } from "@/lib/staff-auth";
+import { getStaffSession, onStaffSessionEnded, signOutStaff, type StaffRole, type StaffSession } from "@/lib/staff-auth";
 import StaffAccountsPanel from "@/components/StaffAccountsPanel.vue";
 import RegistrarApplicationsPanel from "@/components/RegistrarApplicationsPanel.vue";
 import CoordinatorSchedulerPanel from "@/components/CoordinatorSchedulerPanel.vue";
@@ -32,13 +32,13 @@ const props = defineProps<{ heading: string; role?: StaffRole }>();
 
 const router = useRouter();
 const route = useRoute();
-const { auth } = getStaffSupabaseClient();
 const signingOut = ref(false);
 const signOutError = ref(false);
 const accessVerified = ref(false);
 const contentVersion = ref(0);
 const staffName = ref("");
-const schedulerToken = ref("");
+// Identifies the verified account for the scheduling workbench; not a credential (the cookie is HttpOnly).
+const schedulerSessionKey = ref("");
 
 const roleLabels: Record<StaffRole, string> = { admin: "Admin", registrar: "Registrar", teacher: "Teacher", academic_coordinator: "Academic Coordinator" };
 // Both kinds of Admin have the admin role; only a Super Admin may manage staff accounts.
@@ -55,11 +55,8 @@ const initials = computed(() => {
 });
 
 /** Name given when the Admin created the account; falls back to the sign-in email. */
-function nameFrom(session: Session | null) {
-  const provisioning = session?.user?.app_metadata?.chimera_staff_provisioning as { full_name?: unknown } | undefined;
-  return typeof provisioning?.full_name === "string" && provisioning.full_name.trim()
-    ? provisioning.full_name.trim()
-    : session?.user?.email ?? "";
+function nameFrom(session: StaffSession | null) {
+  return session?.user.fullName.trim() || session?.user.email || "";
 }
 
 // Summary Cards START
@@ -112,14 +109,13 @@ const summaryCards = computed<SummaryCard[]>(() => {
 
 // Session Access START
 let expiryTimer: ReturnType<typeof setTimeout> | undefined;
-let accessTimer: ReturnType<typeof setTimeout> | undefined;
-let currentSession: Session | null = null;
+let currentSession: StaffSession | null = null;
 let authorizedUserId: string | undefined;
 let authorizedRole: StaffRole | undefined;
-let accessVersion = 0;
+let refreshVersion = 0;
 
 function clearAccess() {
-  schedulerToken.value = "";
+  schedulerSessionKey.value = "";
   accessVerified.value = false;
   // Summary figures and account access belong to the account that loaded them: drop them so the
   // next account (even with the same role) never sees them while its own panels load or fail.
@@ -127,58 +123,63 @@ function clearAccess() {
   teacherSchedule.value = undefined;
   canManageAccounts.value = undefined;
   contentVersion.value += 1;
-  accessVersion += 1;
   authorizedUserId = undefined;
   authorizedRole = undefined;
   clearTimeout(expiryTimer);
-  clearTimeout(accessTimer);
 }
 
-function checkSession(session: Session | null) {
+function leave() {
+  clearAccess();
+  void router.replace({ name: "login" });
+}
+
+// The backend decides access on every request; this only mirrors it in the page.
+function applySession(session: StaffSession | null) {
   currentSession = session;
   staffName.value = nameFrom(session);
   // Keep forms mounted for the verified account while its current role is rechecked.
-  if (session?.user?.id !== authorizedUserId || props.role !== authorizedRole) clearAccess();
+  if (session?.user.id !== authorizedUserId || props.role !== authorizedRole) clearAccess();
   clearTimeout(expiryTimer);
-  clearTimeout(accessTimer);
-  const version = ++accessVersion;
-  const remaining = (session?.expires_at ?? 0) * 1000 - Date.now();
-  if (!session?.user?.id || remaining <= 0) {
-    clearAccess();
-    void router.replace({ name: "login" });
+  const remaining = session ? Date.parse(session.expiresAt) - Date.now() : 0;
+  if (!session || !(remaining > 0) || session.access !== props.role) {
+    leave();
     return;
   }
-  expiryTimer = setTimeout(() => {
-    clearAccess();
-    void router.replace({ name: "login" });
-  }, remaining);
-  // Run Auth calls after the synchronous listener releases Supabase's session lock.
-  accessTimer = setTimeout(async () => {
-    try {
-      const role = await getStaffPortalRole();
-      if (version !== accessVersion) return;
-      if (role && role === props.role) {
-        schedulerToken.value = session.access_token ?? "";
-        authorizedUserId = session.user.id;
-        authorizedRole = role;
-        accessVerified.value = true;
-        return;
-      }
-    } catch {
-      // Clear protected records when renewed access cannot be verified.
-    }
-    if (version === accessVersion) {
-      clearAccess();
-      void router.replace({ name: "login" });
-    }
-  }, 0);
+  // At the idle/absolute deadline, ask again: activity may have extended the idle timeout.
+  expiryTimer = setTimeout(() => void refreshSession(), remaining);
+  authorizedUserId = session.user.id;
+  authorizedRole = session.access;
+  schedulerSessionKey.value = session.user.id + ":" + session.access;
+  accessVerified.value = true;
 }
 
-const { data: { subscription } } = auth.onAuthStateChange((_event, session) => checkSession(session));
-watch(() => props.role, () => checkSession(currentSession));
+async function refreshSession() {
+  const version = ++refreshVersion;
+  let session: StaffSession | null = null;
+  try {
+    session = await getStaffSession();
+  } catch {
+    // Clear protected records when access cannot be verified.
+  }
+  if (version === refreshVersion) applySession(session);
+}
+
+// Any backend 401 (session revoked, deactivated, expired) ends the page's access at once.
+const stopSessionEnded = onStaffSessionEnded(() => {
+  refreshVersion += 1;
+  leave();
+});
+// Returning to the tab re-checks the session (another tab may have signed out).
+function onVisible() {
+  if (document.visibilityState === "visible" && currentSession) void refreshSession();
+}
+void refreshSession();
+watch(() => props.role, () => void refreshSession());
+onMounted(() => document.addEventListener("visibilitychange", onVisible));
 onUnmounted(() => {
   clearAccess();
-  subscription.unsubscribe();
+  stopSessionEnded();
+  document.removeEventListener("visibilitychange", onVisible);
 });
 // Session Access END
 
@@ -187,8 +188,7 @@ async function signOut() {
   signingOut.value = true;
   signOutError.value = false;
   try {
-    const { error } = await auth.signOut({ scope: "local" });
-    if (error) throw error;
+    await signOutStaff();
     await router.replace({ name: "login" });
   } catch {
     signOutError.value = true;
@@ -437,7 +437,7 @@ watch(() => props.role, () => {
           <RegistrarApplicationsPanel :staff-name="staffName" />
         </div>
         <div v-if="role === 'academic_coordinator'" id="portal-scheduling" class="portal-section">
-          <CoordinatorSchedulerPanel ref="schedulerPanel" :access-token="schedulerToken" @state="onSchedulerState" />
+          <CoordinatorSchedulerPanel ref="schedulerPanel" :session-key="schedulerSessionKey" @state="onSchedulerState" />
         </div>
         <div v-if="role === 'teacher'" class="portal-section">
           <TeacherSchedulePanel @loaded="teacherSchedule = $event" />

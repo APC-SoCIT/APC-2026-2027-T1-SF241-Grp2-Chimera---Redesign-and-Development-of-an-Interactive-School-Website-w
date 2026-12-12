@@ -6,7 +6,18 @@
  * content-images and resource-files buckets. Every change goes through the cms_* functions
  * (migration 202611260001_pb01_cms_database.sql), which check Admin access and write the audit log.
  */
-import type { SupabaseClient } from "@supabase/supabase-js";
+/**
+ * What these functions need from a client: staffClient() (src/lib/staff-api.ts) in the app,
+ * plain stubs in tests. SC-95: calls go through the backend, which checks the Admin session.
+ */
+export interface CmsClient {
+  rpc(name: string, args?: Record<string, unknown>): PromiseLike<{ data: unknown; error: { code?: string; message?: string } | null }>;
+  storage: { from(bucket: string): {
+    getPublicUrl(path: string): { data: { publicUrl: string } };
+    upload(path: string, body: Blob | File, options: { contentType: string; upsert?: boolean }): PromiseLike<{ error: unknown }>;
+    remove(paths: string[]): PromiseLike<unknown>;
+  } };
+}
 import type { ContentVisibility, PublicationStatus } from "@/lib/content/model";
 import { slugify, type CmsItem, type ContentType } from "./preview";
 import type { CmsImage, CmsImageAsset, CmsImageAssets } from "./images";
@@ -148,13 +159,13 @@ export function cmsErrorMessage(error: unknown): string {
     ? message.replace(/\.?$/, ".") : "The change could not be saved. Please try again.";
 }
 
-async function call<T>(client: SupabaseClient, name: string, args?: Record<string, unknown>): Promise<T> {
+async function call<T>(client: CmsClient, name: string, args?: Record<string, unknown>): Promise<T> {
   const { data, error } = args ? await client.rpc(name, args) : await client.rpc(name);
   if (error) throw new CmsError(cmsErrorMessage(error));
   return data as T;
 }
 
-export async function loadWorkspace(client: SupabaseClient): Promise<{ items: CmsItem[]; imageAssets: CmsImageAssets }> {
+export async function loadWorkspace(client: CmsClient): Promise<{ items: CmsItem[]; imageAssets: CmsImageAssets }> {
   const [content, resources] = await Promise.all([
     call<ContentRow[]>(client, "cms_list_content"),
     call<ResourceRow[]>(client, "cms_list_resources"),
@@ -166,7 +177,7 @@ export async function loadWorkspace(client: SupabaseClient): Promise<{ items: Cm
   };
 }
 
-function publicUrl(client: SupabaseClient, bucket: string, path: string) {
+function publicUrl(client: CmsClient, bucket: string, path: string) {
   return client.storage.from(bucket).getPublicUrl(path).data.publicUrl;
 }
 
@@ -178,7 +189,7 @@ function imagePath(image: StoredImage) {
   return at >= 0 ? decodeURIComponent(image.src.slice(at + marker.length)) : undefined;
 }
 
-async function uploadImage(client: SupabaseClient, image: CmsImage, asset: CmsImageAsset): Promise<StoredImage> {
+async function uploadImage(client: CmsClient, image: CmsImage, asset: CmsImageAsset): Promise<StoredImage> {
   const blob = await (await fetch(asset.src)).blob();
   const extension = blob.type === "image/png" ? "png" : blob.type === "image/jpeg" ? "jpg" : "webp";
   const path = `${new Date().getFullYear()}/${image.id}.${extension}`;
@@ -187,7 +198,7 @@ async function uploadImage(client: SupabaseClient, image: CmsImage, asset: CmsIm
   return { ...image, src: publicUrl(client, "content-images", path), width: asset.width, height: asset.height, path };
 }
 
-async function removeFiles(client: SupabaseClient, bucket: string, paths: (string | undefined)[]) {
+async function removeFiles(client: CmsClient, bucket: string, paths: (string | undefined)[]) {
   const list = paths.filter((path): path is string => Boolean(path));
   if (!list.length) return;
   try {
@@ -198,7 +209,7 @@ async function removeFiles(client: SupabaseClient, bucket: string, paths: (strin
 }
 
 /** Saves a content item's text and images. Returns its database id. */
-async function saveContent(client: SupabaseClient, item: CmsItem, id: number | null, assets: CmsImageAssets): Promise<number> {
+async function saveContent(client: CmsClient, item: CmsItem, id: number | null, assets: CmsImageAssets): Promise<number> {
   const uploaded: StoredImage[] = [];
   try {
     const images: StoredImage[] = [];
@@ -224,7 +235,7 @@ async function saveContent(client: SupabaseClient, item: CmsItem, id: number | n
 }
 
 /** Uploads the chosen PDF (if any) and saves the resource's details. Returns its database id. */
-async function saveResource(client: SupabaseClient, item: CmsItem, id: number | null, file?: File): Promise<number> {
+async function saveResource(client: CmsClient, item: CmsItem, id: number | null, file?: File): Promise<number> {
   let storagePath = item.storagePath;
   let fileSize = item.fileSize;
   if (file) {
@@ -258,7 +269,7 @@ function detailsChanged(current: CmsItem, target: CmsItem) {
  * create or update its details, then its status, then Trash. A null target moves it to Trash
  * (used when undoing a create). Returns the workspace id of the item.
  */
-export async function applyItemState(client: SupabaseClient, current: CmsItem | null, target: CmsItem | null,
+export async function applyItemState(client: CmsClient, current: CmsItem | null, target: CmsItem | null,
   assets: CmsImageAssets, file?: File): Promise<string | null> {
   if (!target) {
     const ref = current && databaseRef(current);
@@ -285,7 +296,7 @@ export async function applyItemState(client: SupabaseClient, current: CmsItem | 
 }
 
 /** Permanent delete from Trash, then the item's files. */
-export async function removeItem(client: SupabaseClient, item: CmsItem, assets: CmsImageAssets) {
+export async function removeItem(client: CmsClient, item: CmsItem, assets: CmsImageAssets) {
   const ref = databaseRef(item);
   if (!ref) throw new CmsError("This item could not be found.");
   const filePath = await call<string | null>(client, "cms_delete", { p_kind: ref.kind, p_id: ref.id });

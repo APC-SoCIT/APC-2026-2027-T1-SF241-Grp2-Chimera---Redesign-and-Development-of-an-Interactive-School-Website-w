@@ -3,20 +3,19 @@
  * Created Date: 20261124
  * Role-based side panel of the staff dashboard: what each role sees, Super Admin vs Content Admin,
  * and shrinking the panel to an icon strip.
+ * Modified by: Jan Sultan (Date: 20261212): SC-95, backend session instead of Supabase Auth events.
  */
 // @vitest-environment jsdom
 import { flushPromises, mount } from "@vue/test-utils";
 import { defineComponent, onMounted } from "vue";
-import type { AuthChangeEvent, Session } from "@supabase/supabase-js";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import StaffDashboardView from "./StaffDashboardView.vue";
 import type { StaffRole } from "@/lib/staff-auth";
 
-const { onAuthStateChange, getStaffPortalRole, accountAccess, showView } = vi.hoisted(() => ({
-  onAuthStateChange: vi.fn(), getStaffPortalRole: vi.fn(), accountAccess: { value: true as boolean | undefined }, showView: vi.fn(),
+const { getStaffSession, accountAccess, showView } = vi.hoisted(() => ({
+  getStaffSession: vi.fn(), accountAccess: { value: true as boolean | undefined }, showView: vi.fn(),
 }));
-vi.mock("@/lib/staff-auth", () => ({ getStaffPortalRole }));
-vi.mock("@/lib/supabase", () => ({ getStaffSupabaseClient: () => ({ auth: { onAuthStateChange, signOut: vi.fn() } }) }));
+vi.mock("@/lib/staff-auth", () => ({ getStaffSession, signOutStaff: vi.fn(), onStaffSessionEnded: () => () => undefined }));
 vi.mock("vue-router", () => ({ RouterLink: { props: ["to"], template: "<a><slot /></a>" }, useRoute: () => ({ hash: "" }), useRouter: () => ({ replace: vi.fn() }) }));
 vi.mock("@/lib/cms/config", () => ({ cmsPreviewEnabled: true, cmsDatabaseEnabled: false }));
 vi.mock("@/components/RegistrarApplicationsPanel.vue", () => ({ default: { template: "<div>applications</div>" } }));
@@ -49,10 +48,11 @@ vi.mock("@/components/StaffAccountsPanel.vue", () => ({
 let dashboard: ReturnType<typeof mount> | undefined;
 
 async function open(role: StaffRole, heading = "Dashboard") {
-  getStaffPortalRole.mockResolvedValue(role);
+  getStaffSession.mockResolvedValue({
+    access: role, expiresAt: new Date(Date.now() + 600_000).toISOString(),
+    user: { id: role + "-id", subject: role + "-id", email: role + "@example.com", fullName: "Staff Member", role, isProtectedAdmin: false },
+  });
   dashboard = mount(StaffDashboardView, { props: { heading, role } });
-  const listener = onAuthStateChange.mock.calls.at(-1)![0] as (event: AuthChangeEvent, session: Pick<Session, "expires_at" | "user">) => void;
-  listener("INITIAL_SESSION", { expires_at: Date.now() / 1000 + 600, user: { id: `${role}-id` } as Session["user"] });
   await vi.advanceTimersByTimeAsync(0);
   await flushPromises();
   return dashboard;
@@ -65,7 +65,6 @@ beforeEach(() => {
   vi.useFakeTimers();
   localStorage.clear();
   accountAccess.value = true;
-  onAuthStateChange.mockReturnValue({ data: { subscription: { unsubscribe: vi.fn() } } });
 });
 
 afterEach(() => {

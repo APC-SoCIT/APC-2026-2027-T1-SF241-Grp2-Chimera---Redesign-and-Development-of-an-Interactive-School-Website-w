@@ -8,7 +8,7 @@
 -->
 <script setup lang="ts">
 import { onMounted, ref } from "vue";
-import { getStaffSupabaseClient } from "@/lib/supabase";
+import { staffClient, staffFetch } from "@/lib/staff-api";
 import type { StaffRole } from "@/lib/staff-auth";
 
 type Role = StaffRole;
@@ -22,7 +22,7 @@ const emit = defineEmits<{
 }>();
 
 const roles = { admin: "Admin", registrar: "Registrar", teacher: "Teacher", academic_coordinator: "Academic Coordinator" } as const;
-const client = getStaffSupabaseClient();
+const client = staffClient();
 const pageSize = 25;
 const accounts = ref<StaffAccount[]>([]);
 const offset = ref(0);
@@ -82,13 +82,8 @@ async function createAccount() {
   notice.value = "";
   resetResult.value = undefined;
   try {
-    const { data: { session }, error } = await client.auth.getSession();
-    if (error || !session) throw new Error("Sign in again to create a staff account.");
-    const response = await fetch("/api/staff/accounts", {
-      method: "POST",
-      headers: { "Content-Type": "application/json", Authorization: `Bearer ${session.access_token}` },
-      body: JSON.stringify({ fullName: fullName.value, email: email.value, password: password.value, role: newRole.value }),
-    });
+    const response = await staffFetch("/api/staff/accounts",
+      { fullName: fullName.value, email: email.value, password: password.value, role: newRole.value });
     if (!response.ok) {
       const result = await response.json().catch(() => null);
       throw new Error(result?.message ?? "Could not create the staff account. Check the account list before retrying.");
@@ -140,13 +135,7 @@ async function confirmAccountAction() {
   notice.value = "";
   resetResult.value = undefined;
   try {
-    const { data: { session }, error } = await client.auth.getSession();
-    if (error || !session) throw new Error("Sign in again to update a staff account.");
-    const response = await fetch("/api/staff/accounts", {
-      method: "POST",
-      headers: { "Content-Type": "application/json", Authorization: `Bearer ${session.access_token}` },
-      body: JSON.stringify({ action, staffId: account.id }),
-    });
+    const response = await staffFetch("/api/staff/accounts", { action, staffId: account.id });
     const result = await response.json().catch(() => null);
     if (!response.ok) throw new Error(result?.message ?? "Could not complete the staff account request.");
     if (action === "deactivate") {

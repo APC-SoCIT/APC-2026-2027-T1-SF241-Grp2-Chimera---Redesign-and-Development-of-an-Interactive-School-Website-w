@@ -70,8 +70,8 @@ new wording.
    2-Step Verification for that account, create an App Password
    (https://myaccount.google.com/apppasswords) and add these Vercel environment variables
    (Production): `GMAIL_USER` (the Gmail address) and `GMAIL_APP_PASSWORD` (the App
-   Password, marked Sensitive). The route also uses `SUPABASE_URL` and
-   `SUPABASE_PUBLISHABLE_KEY`, which are already set. Without the Gmail variables the
+   Password, marked Sensitive). The route also needs `DATABASE_URL` and
+   `ALLOWED_ORIGINS` (staff session and Origin check, SC-95), which are already set. Without the Gmail variables the
    Registrar sees "The status email could not be sent" and the attempt is audited as failed.
    Gmail allows about 500 messages a day. Replies go to the Registrar's address.
 3. **Old edge function.** `send-application-status-email` (Resend) is no longer called.

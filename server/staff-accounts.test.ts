@@ -2,140 +2,41 @@
  * Author: Jan Sultan | Email: jgsultan@student.apc.edu.ph
  * Created Date: 20261114
  * Modified by: Jan Sultan | Email: jgsultan@student.apc.edu.ph
- * Modified Date: 20261126
+ * Modified Date: 20261212 (SC-95: the route now uses the backend session; full behaviour is covered
+ * against the migrated schema in server/auth/express-auth.integration.test.ts)
  */
-import type { createClient } from "@supabase/supabase-js";
 import request from "supertest";
-import { beforeEach, expect, it, vi } from "vitest";
+import { describe, expect, it } from "vitest";
 import { createStaffAccountsApi } from "./staff-accounts";
+import { fakeAuth, fakeSession, TEST_ORIGIN } from "./auth/test-support";
 
-const user = { id: "00000000-0000-4000-8000-000000000001" };
-const client = {
-  auth: {
-    getUser: vi.fn(), signInWithPassword: vi.fn(), signOut: vi.fn(),
-    admin: { createUser: vi.fn(), updateUserById: vi.fn() },
-  },
-  rpc: vi.fn(),
-};
-const makeClient = vi.fn(() => client) as unknown as typeof createClient;
-const api = createStaffAccountsApi({ SUPABASE_URL: "https://example.supabase.co", SUPABASE_SECRET_KEY: "test-key" }, makeClient);
-const input = { email: " Registrar@example.com ", fullName: " Registrar Example ", role: "registrar", password: "example-password" };
-const submit = (body: Record<string, string> = input) => request(api).post("/api/staff/accounts").set("Authorization", "Bearer test-token").send(body);
+describe("POST /api/staff/accounts entry point", () => {
+  const auth = fakeAuth({ sessions: { teacher: fakeSession("teacher") } });
 
-beforeEach(() => {
-  vi.resetAllMocks();
-  client.auth.getUser.mockResolvedValue({ data: { user }, error: null });
-  client.rpc.mockResolvedValue({ data: true, error: null });
-  client.auth.admin.createUser.mockResolvedValue({ error: null });
-  client.auth.admin.updateUserById.mockResolvedValue({ error: null });
-  client.auth.signOut.mockResolvedValue({ error: null });
-});
-
-// Staff Account Action Tests START
-const target = "00000000-0000-4000-8000-000000000002";
-it.each(["reset-password", "deactivate"])("checks target eligibility before executing %s", async (action) => {
-  client.rpc.mockResolvedValueOnce({ data: true, error: null }).mockResolvedValueOnce({ data: target, error: null });
-  const result = await submit({ action, staffId: "2" }).expect("Cache-Control", "no-store").expect(200);
-  expect(client.rpc).toHaveBeenNthCalledWith(2,
-    action === "deactivate" ? "get_staff_deactivation_target" : "get_staff_auth_target",
-    { p_actor_id: user.id, p_staff_id: "2" });
-  const update = client.auth.admin.updateUserById.mock.calls[0][1];
-  expect(client.auth.admin.updateUserById).toHaveBeenCalledWith(target, {
-    password: expect.stringMatching(/^[\w-]{32}aA1!$/),
-    ...(action === "deactivate" ? { ban_duration: "876000h" } : {}),
-    app_metadata: { chimera_staff_action: { action, staff_id: "2", actor_id: user.id, request_id: expect.any(String) } },
+  it("requires the staff session cookie; Supabase bearer tokens are ignored", async () => {
+    const app = createStaffAccountsApi({}, auth.deps);
+    const res = await request(app).post("/api/staff/accounts").set("Origin", TEST_ORIGIN)
+      .set("Authorization", "Bearer old-supabase-token").send({ action: "deactivate", staffId: "2" });
+    expect([res.status, res.body.message]).toEqual([401, "Sign in to manage staff accounts."]);
+    expect(res.headers["cache-control"]).toBe("no-store");
   });
-  if (action === "deactivate") expect(result.body).not.toHaveProperty("temporaryPassword");
-  else expect(result.body).toEqual({ temporaryPassword: update.password });
-});
 
-it("rejects account actions for an unauthorized manager or unavailable target", async () => {
-  client.rpc.mockResolvedValueOnce({ data: false, error: null });
-  await submit({ action: "reset-password", staffId: "2" }).expect(403);
-  expect(client.rpc).toHaveBeenCalledTimes(1);
-  client.rpc.mockResolvedValueOnce({ data: true, error: null }).mockResolvedValueOnce({ data: null, error: null });
-  await submit({ action: "deactivate", staffId: "2" }).expect(403);
-  expect(client.auth.admin.updateUserById).not.toHaveBeenCalled();
-});
-
-it.each(["deactivate", "reset-password"])("rejects protected Admin %s before changing the Auth password or ban", async (action) => {
-  client.rpc.mockResolvedValueOnce({ data: true, error: null }).mockResolvedValueOnce({ data: null, error: null });
-  const response = await submit({ action, staffId: "2" }).expect(403);
-  expect(response.body.message).toContain("Protected top-level Admin");
-  if (action === "reset-password") expect(response.body.message).toContain("trusted operator");
-  expect(client.rpc).toHaveBeenLastCalledWith(
-    action === "deactivate" ? "get_staff_deactivation_target" : "get_staff_auth_target",
-    { p_actor_id: user.id, p_staff_id: "2" });
-  expect(client.auth.admin.updateUserById).not.toHaveBeenCalled();
-});
-
-it("fails closed if the protected-account lookup fails", async () => {
-  client.rpc.mockResolvedValueOnce({ data: true, error: null })
-    .mockResolvedValueOnce({ data: null, error: { code: "PGRST202" } });
-  await submit({ action: "deactivate", staffId: "2" }).expect(503);
-  expect(client.auth.admin.updateUserById).not.toHaveBeenCalled();
-});
-
-it("completes a reset only after verifying the signed-in user's temporary password", async () => {
-  const email = "teacher@example.com";
-  client.auth.getUser.mockResolvedValue({ data: { user: { ...user, email, app_metadata: {
-    chimera_staff_action: { action: "reset-password", request_id: "reset-request" },
-  } } }, error: null });
-  const body = { action: "complete-password-change", temporaryPassword: "temporary-password", password: "new-example-password" };
-  client.auth.signInWithPassword.mockResolvedValueOnce({ data: { user: null, session: null }, error: { code: "invalid_credentials" } });
-  await submit(body).expect(403);
-  expect(client.auth.admin.updateUserById).not.toHaveBeenCalled();
-  client.auth.signInWithPassword.mockResolvedValueOnce({ data: { user, session: {} }, error: null });
-  await submit(body).expect(200);
-  expect(client.auth.signInWithPassword).toHaveBeenCalledWith({ email, password: body.temporaryPassword });
-  expect(client.auth.admin.updateUserById).toHaveBeenCalledWith(user.id, {
-    password: body.password,
-    app_metadata: { chimera_staff_action: { action: body.action, reset_id: "reset-request", request_id: expect.any(String) } },
+  it("refuses cross-site requests before reading the session", async () => {
+    const app = createStaffAccountsApi({}, auth.deps);
+    const res = await request(app).post("/api/staff/accounts").set("Origin", "https://evil.example")
+      .set("Cookie", auth.cookie("teacher")).send({});
+    expect(res.status).toBe(403);
   });
-  expect(client.auth.signOut).toHaveBeenCalledWith({ scope: "local" });
-  expect(client.rpc).not.toHaveBeenCalled();
-});
-// Staff Account Action Tests END
 
-it("rejects a missing or invalid bearer token before privileged operations", async () => {
-  await request(api).post("/api/staff/accounts").send(input).expect(401);
-  client.auth.getUser.mockResolvedValue({ data: { user: null }, error: { status: 401 } });
-  await submit().expect(401);
-  expect(client.rpc).not.toHaveBeenCalled();
-  expect(client.auth.admin.createUser).not.toHaveBeenCalled();
-});
-
-it("rejects authenticated users without account management permission", async () => {
-  client.rpc.mockResolvedValue({ data: false, error: null });
-  await submit().expect(403);
-  expect(client.auth.admin.createUser).not.toHaveBeenCalled();
-});
-
-it("creates a confirmed Auth account with the assigned staff role and verified creator", async () => {
-  await submit().expect("Cache-Control", "no-store").expect(201);
-  expect(client.auth.getUser).toHaveBeenCalledWith("test-token");
-  expect(client.rpc).toHaveBeenCalledWith("can_manage_staff_accounts", { p_user_id: user.id });
-  expect(client.auth.admin.createUser).toHaveBeenCalledWith({
-    email: "registrar@example.com",
-    password: input.password,
-    email_confirm: true,
-    app_metadata: { chimera_staff_provisioning: { created_by: user.id, full_name: "Registrar Example", role: "registrar" } },
+  it("answers 503 without details when the backend is not configured", async () => {
+    const app = createStaffAccountsApi({});
+    const res = await request(app).post("/api/staff/accounts").set("Origin", TEST_ORIGIN).send({});
+    expect(res.status).toBe(503);
+    expect(JSON.stringify(res.body)).not.toMatch(/DATABASE_URL|ALLOWED_ORIGINS/);
   });
-});
 
-it("allows an authorized manager to provision an Academic Coordinator", async () => {
-  await submit({ ...input, role: "academic_coordinator" }).expect(201);
-  expect(client.auth.admin.createUser).toHaveBeenCalledWith(expect.objectContaining({
-    app_metadata: { chimera_staff_provisioning: {
-      created_by: user.id, full_name: "Registrar Example", role: "academic_coordinator",
-    } },
-  }));
-});
-
-it("rejects unsupported roles and handles a duplicate email without exposing provider details", async () => {
-  await submit({ ...input, role: "owner" }).expect(422);
-  expect(client.auth.admin.createUser).not.toHaveBeenCalled();
-  client.auth.admin.createUser.mockResolvedValue({ error: { code: "email_exists", message: "private details" } });
-  const response = await submit().expect(409);
-  expect(response.text).not.toContain("private details");
+  it("serves only the accounts route, not the sign-in routes", async () => {
+    const app = createStaffAccountsApi({}, auth.deps);
+    expect((await request(app).post("/api/auth/login").set("Origin", TEST_ORIGIN).send({})).status).toBe(404);
+  });
 });

@@ -1,17 +1,19 @@
 import express from 'express';
 import { readFile } from 'node:fs/promises';
 import { resolve } from 'node:path';
-import { createClient } from '@supabase/supabase-js';
+// SC-95: staff access comes from the backend session cookie (server/auth), not a Supabase bearer token.
+import { accessFor, isAllowedWrite, loadSession, readSessionToken } from './auth/session.js';
+import { authDepsFromEnv, resolveAuthDeps, type AuthDeps, type AuthDepsSource } from './auth/index.js';
 
 const assets = new Set(['index.html','app.js','portal.js','portal-ui.js','portal.css','style.css','timetable.js','timetable.css','workspace.js','workspace.css']);
 const reads = new Set(['/api/catalog','/api/workspaces','/api/workspace','/api/demo','/api/empty','/api/coordinator-times','/api/runs','/api/run','/api/published','/api/export','/api/health']);
 const writes = new Set(['/api/school-links','/api/import','/api/save','/api/manual-load','/api/validate','/api/generate','/api/publish']);
 export function schedulerConfigured(env: NodeJS.ProcessEnv) {
-  return Boolean(env.SCHEDULER_URL && (env.SCHEDULER_INTERNAL_SECRET?.length ?? 0) >= 32 &&
-    (env.SUPABASE_URL || env.VITE_SUPABASE_URL) && (env.SUPABASE_PUBLISHABLE_KEY || env.VITE_SUPABASE_PUBLISHABLE_KEY));
+  return Boolean(env.SCHEDULER_URL && (env.SCHEDULER_INTERNAL_SECRET?.length ?? 0) >= 32);
 }
 
-export function createSchedulerApi(env = process.env, makeClient = createClient, forward = fetch) {
+export function createSchedulerApi(env = process.env, auth: AuthDepsSource = () => authDepsFromEnv(env), forward = fetch) {
+  let deps: AuthDeps | undefined;
   const app = express();
   app.disable('x-powered-by');
   app.all('/api/scheduler', async (req, res, next) => {
@@ -34,23 +36,27 @@ export function createSchedulerApi(env = process.env, makeClient = createClient,
       } else res.type(asset.endsWith('.css')?'css':'js').send(content);
       return;
     }
-    const token = /^Bearer (\S+)$/i.exec(req.get('authorization') ?? '')?.[1];
-    if (!token) { res.status(401).json({ error:'Sign in as the Academic Coordinator to use scheduling.' }); return; }
+    // No staff cookie at all: answer 401 even when the auth backend is or scheduler is not configured.
+    if (!/(?:^|;\s*)(?:__Host-)?sncs_staff=/.test(req.get('cookie') ?? '')) {
+      res.status(401).json({ error:'Sign in as the Academic Coordinator to use scheduling.' }); return;
+    }
     if (!schedulerConfigured(env)) { res.status(503).json({ error:'Scheduling is not configured. Check the backend environment and start the scheduler service.' }); return; }
-    const url = env.SUPABASE_URL || env.VITE_SUPABASE_URL!;
-    const key = env.SUPABASE_PUBLISHABLE_KEY || env.VITE_SUPABASE_PUBLISHABLE_KEY!;
-    const client = makeClient(url,key,{ global:{headers:{Authorization:`Bearer ${token}`}},auth:{persistSession:false,autoRefreshToken:false} });
-    const {data:{user},error} = await client.auth.getUser(token);
-    if (error || !user) { res.status(error && (!error.status || error.status>=500)?503:401).json({error:'Your staff session could not be verified. Sign in again.'}); return; }
-    const role = await client.rpc('get_staff_portal_role');
-    if (role.error) { res.status(503).json({error:'Staff access could not be verified. Try again.'}); return; }
-    if (role.data !== 'academic_coordinator') { res.status(403).json({error:'Only the Academic Coordinator can manage scheduling.'}); return; }
-    const allowedOrigin = env.APP_ORIGIN;
-    if (req.method !== 'GET' && req.get('origin') && req.get('origin') !== allowedOrigin) {
+    let session;
+    try {
+      deps ??= resolveAuthDeps(auth);
+      if (!readSessionToken(req, deps.config)) { res.status(401).json({ error:'Sign in as the Academic Coordinator to use scheduling.' }); return; }
+      session = await loadSession(deps.store, deps.config, req);
+    } catch {
+      res.status(503).json({error:'Staff access could not be verified. Try again.'}); return;
+    }
+    if (!session) { res.status(401).json({error:'Your staff session could not be verified. Sign in again.'}); return; }
+    // Same rule as get_staff_portal_role(): active account, live session, no pending password change.
+    if (accessFor(session) !== 'academic_coordinator') { res.status(403).json({error:'Only the Academic Coordinator can manage scheduling.'}); return; }
+    if (!isAllowedWrite(deps.config, req)) {
       res.status(403).json({error:'Scheduling changes must come from the school website.'}); return;
     }
-    res.locals.schedulerActor = user.id;
-    res.locals.schedulerRole = role.data;
+    res.locals.schedulerActor = session.subject;
+    res.locals.schedulerRole = 'academic_coordinator';
     next();
   }, express.raw({type:()=>true,limit:'5mb'}), async (req,res) => {
     const path = req.query.path;

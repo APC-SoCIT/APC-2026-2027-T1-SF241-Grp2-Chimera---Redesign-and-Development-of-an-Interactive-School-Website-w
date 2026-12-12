@@ -4,7 +4,7 @@
  * Registrar portal data access for Manage Enrollment Application. Every call goes
  * through a role-checked database function; the browser never reads the tables.
  */
-import { getStaffSupabaseClient } from "@/lib/supabase";
+import { staffClient, staffFetch } from "@/lib/staff-api";
 
 export const applicationStatuses = {
   pending: "Pending",
@@ -79,7 +79,7 @@ function toRegistrarError(error: { code?: string; message?: string }): Registrar
 }
 
 export async function searchApplications(filters: ApplicationFilters, offset: number) {
-  const { data, error } = await getStaffSupabaseClient().rpc("search_registrar_applications", {
+  const { data, error } = await staffClient().rpc("search_registrar_applications", {
     p_query: filters.query.trim() || null,
     p_status: filters.status || null,
     p_from: filters.from || null,
@@ -92,21 +92,21 @@ export async function searchApplications(filters: ApplicationFilters, offset: nu
 }
 
 export async function getApplication(reference: string): Promise<ApplicationDetail> {
-  const { data, error } = await getStaffSupabaseClient().rpc("get_registrar_application", { p_reference: reference });
+  const { data, error } = await staffClient().rpc("get_registrar_application", { p_reference: reference });
   if (error) throw toRegistrarError(error);
   if (!data) throw new RegistrarError("not-found", "Application not found.");
   return data as ApplicationDetail;
 }
 
 export async function setRequirement(reference: string, requirement: string, received: boolean) {
-  const { error } = await getStaffSupabaseClient().rpc("set_application_requirement", {
+  const { error } = await staffClient().rpc("set_application_requirement", {
     p_reference: reference, p_requirement: requirement, p_received: received,
   });
   if (error) throw toRegistrarError(error);
 }
 
 export async function updateStatus(reference: string, status: ProcessingStatus, remarks: string) {
-  const { data, error } = await getStaffSupabaseClient().rpc("update_application_status", {
+  const { data, error } = await staffClient().rpc("update_application_status", {
     p_reference: reference, p_status: status, p_remarks: remarks,
   });
   if (error) throw toRegistrarError(error);
@@ -119,13 +119,9 @@ export async function updateStatus(reference: string, status: ProcessingStatus, 
  * Modified by: Gian Mandac (Date: 20261127): moved from the edge function to /api/staff/status-email.
  */
 export async function sendStatusEmail(reference: string) {
-  const { data: { session } } = await getStaffSupabaseClient().auth.getSession();
-  if (!session) throw new RegistrarError("access", "Sign in again to send the email.");
-  const response = await fetch("/api/staff/status-email", {
-    method: "POST",
-    headers: { "Content-Type": "application/json", Authorization: `Bearer ${session.access_token}` },
-    body: JSON.stringify({ reference_no: reference }),
-  });
+  // SC-95: the backend identifies the Registrar from the session cookie.
+  const response = await staffFetch("/api/staff/status-email", { reference_no: reference });
+  if (response.status === 401 || response.status === 403) throw new RegistrarError("access", "Sign in again to send the email.");
   if (!response.ok) throw new RegistrarError("unavailable", "The status email could not be sent.");
 }
 

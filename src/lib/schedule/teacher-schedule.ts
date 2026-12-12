@@ -4,7 +4,7 @@
  * PB-07 / US-07: read the signed-in Teacher's published class schedule.
  * The browser only calls the role-checked get_teacher_schedule() database function.
  */
-import { getStaffSupabaseClient } from "@/lib/supabase";
+import { staffClient } from "@/lib/staff-api";
 
 export const weekdays = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"] as const;
 
@@ -40,7 +40,7 @@ function isSchedule(value: unknown): value is TeacherSchedule {
 }
 
 export async function getTeacherSchedule(): Promise<TeacherSchedule> {
-  const { data, error } = await getStaffSupabaseClient().rpc("get_teacher_schedule");
+  const { data, error } = await staffClient().rpc("get_teacher_schedule");
   if (error?.code === "42501") throw new ScheduleError("access", "Only an active Teacher account can view this schedule.");
   if (error || !isSchedule(data)) throw new ScheduleError("unavailable", "The schedule could not be loaded. Try again.");
   return data;

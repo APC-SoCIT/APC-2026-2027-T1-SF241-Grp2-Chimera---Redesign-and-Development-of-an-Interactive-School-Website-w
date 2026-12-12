@@ -1,18 +1,16 @@
-import {afterAll,beforeAll,expect,it,vi} from 'vitest';
+// Modified by: Jan Sultan (Date: 20261212): SC-95, the gateway authenticates the backend session cookie.
+import {afterAll,beforeAll,expect,it} from 'vitest';
 import request from 'supertest';
 import {spawn,type ChildProcess} from 'node:child_process';
 import {mkdtemp,rm} from 'node:fs/promises';
 import {tmpdir} from 'node:os';
 import {resolve,sep} from 'node:path';
-import {createClient} from '@supabase/supabase-js';
 import {createSchedulerApi} from '../../server/scheduler.js';
+import {fakeAuth,fakeSession,TEST_ORIGIN} from '../../server/auth/test-support.js';
 
-vi.mock('@supabase/supabase-js',()=>({createClient:vi.fn(()=>({
-  auth:{getUser:async()=>({data:{user:{id:'synthetic-coordinator'}},error:null})},
-  rpc:async()=>({data:'academic_coordinator',error:null}),
-}))}));
 let python:ChildProcess,directory:string,port:number;
 const secret='synthetic-gateway-secret-at-least-32-characters';
+const auth=fakeAuth({sessions:{coordinator:fakeSession('academic_coordinator',{subject:'00000000-0000-4000-8000-0000000000cc'})}});
 beforeAll(async()=>{
   directory=await mkdtemp(resolve(tmpdir(),'sncs-gateway-test-'));
   const code="import sys;from app import Store,make_server;s=make_server(Store(sys.argv[1]),0,sys.argv[2]);print(s.server_port,flush=True);s.serve_forever()";
@@ -33,10 +31,9 @@ afterAll(async()=>{
 });
 
 it('runs coordinator save, generation, immutable read and export through the real Python service',async()=>{
-  const app=createSchedulerApi({SUPABASE_URL:'https://example.supabase.co',SUPABASE_PUBLISHABLE_KEY:'sb_publishable_test',
-    SCHEDULER_URL:`http://127.0.0.1:${port}`,SCHEDULER_INTERNAL_SECRET:secret},createClient);
-  const get=(path:string)=>request(app).get('/api/scheduler').query({path}).set('Authorization','Bearer synthetic-session');
-  const post=(path:string,payload:unknown)=>request(app).post('/api/scheduler').query({path}).set('Authorization','Bearer synthetic-session').send(payload);
+  const app=createSchedulerApi({SCHEDULER_URL:`http://127.0.0.1:${port}`,SCHEDULER_INTERNAL_SECRET:secret},auth.deps);
+  const get=(path:string)=>request(app).get('/api/scheduler').query({path}).set('Cookie',auth.cookie('coordinator'));
+  const post=(path:string,payload:unknown)=>request(app).post('/api/scheduler').query({path}).set('Cookie',auth.cookie('coordinator')).set('Origin',TEST_ORIGIN).send(payload);
   await get('/api/health').expect(200,{status:'ready',service:'scheduler'});
   const catalog=await get('/api/catalog').expect(200);
   expect(catalog.body.class_continuity).toBe(true);
