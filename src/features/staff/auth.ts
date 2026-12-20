@@ -4,7 +4,7 @@
  * Modified by: Jan Sultan | Email: jgsultan@student.apc.edu.ph
  * Modified Date: 20261119
  */
-import { getStaffSupabaseClient } from "./supabase";
+import { getStaffSupabaseClient } from "@/lib/supabase";
 
 export type StaffRole = "admin" | "registrar" | "teacher" | "academic_coordinator";
 export type StaffAccess = StaffRole | "password-change";

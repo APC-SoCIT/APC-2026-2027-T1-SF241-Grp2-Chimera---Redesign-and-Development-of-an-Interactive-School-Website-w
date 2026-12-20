@@ -5,13 +5,13 @@
  * Modified Date: 20261119
  */
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { getStaffPortalRole, signInStaff } from "./staff-auth";
+import { getStaffPortalRole, signInStaff } from "./auth";
 
 const client = vi.hoisted(() => ({
   auth: { getSession: vi.fn(), signInWithPassword: vi.fn(), signOut: vi.fn() },
   rpc: vi.fn(),
 }));
-vi.mock("./supabase", () => ({ getStaffSupabaseClient: () => client }));
+vi.mock("@/lib/supabase", () => ({ getStaffSupabaseClient: () => client }));
 
 describe("staff session access", () => {
   const session = { expires_at: Math.ceil(Date.now() / 1000) + 3600 };

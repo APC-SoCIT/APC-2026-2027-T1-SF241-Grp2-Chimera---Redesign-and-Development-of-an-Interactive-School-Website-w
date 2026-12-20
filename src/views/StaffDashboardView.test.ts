@@ -20,8 +20,8 @@ import StaffDashboardView from "./StaffDashboardView.vue";
 const { onAuthStateChange, signOut, unsubscribe, replace, getStaffPortalRole } = vi.hoisted(() => ({
   onAuthStateChange: vi.fn(), signOut: vi.fn(), unsubscribe: vi.fn(), replace: vi.fn(), getStaffPortalRole: vi.fn(),
 }));
-vi.mock("@/lib/staff-auth", () => ({ getStaffPortalRole }));
-vi.mock("@/components/StaffAccountsPanel.vue", () => ({ default: {
+vi.mock("@/features/staff/auth", () => ({ getStaffPortalRole }));
+vi.mock("@/features/staff/StaffAccountsPanel.vue", () => ({ default: {
   template: '<div data-testid="staff-list">Admin Private — admin-private@example.com</div>',
 } }));
 vi.mock("@/lib/supabase", () => ({ getStaffSupabaseClient: () => ({ auth: { onAuthStateChange, signOut } }) }));

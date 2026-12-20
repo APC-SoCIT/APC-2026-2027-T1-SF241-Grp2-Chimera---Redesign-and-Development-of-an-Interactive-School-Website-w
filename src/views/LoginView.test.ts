@@ -7,12 +7,12 @@
 // @vitest-environment jsdom
 import { mount, flushPromises, type VueWrapper } from "@vue/test-utils";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { getStaffPortalRole, signInStaff } from "@/lib/staff-auth";
+import { getStaffPortalRole, signInStaff } from "@/features/staff/auth";
 import router from "@/router";
 import LoginView from "./LoginView.vue";
 
-vi.mock("@/lib/staff-auth", async (importOriginal) => ({
-  ...await importOriginal<typeof import("@/lib/staff-auth")>(),
+vi.mock("@/features/staff/auth", async (importOriginal) => ({
+  ...await importOriginal<typeof import("@/features/staff/auth")>(),
   getStaffPortalRole: vi.fn(),
   signInStaff: vi.fn(),
 }));

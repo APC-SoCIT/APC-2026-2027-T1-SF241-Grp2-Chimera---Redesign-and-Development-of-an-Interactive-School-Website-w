@@ -10,12 +10,12 @@ import { defineComponent, onMounted } from "vue";
 import type { AuthChangeEvent, Session } from "@supabase/supabase-js";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import StaffDashboardView from "./StaffDashboardView.vue";
-import type { StaffRole } from "@/lib/staff-auth";
+import type { StaffRole } from "@/features/staff/auth";
 
 const { onAuthStateChange, getStaffPortalRole, accountAccess, showView } = vi.hoisted(() => ({
   onAuthStateChange: vi.fn(), getStaffPortalRole: vi.fn(), accountAccess: { value: true as boolean | undefined }, showView: vi.fn(),
 }));
-vi.mock("@/lib/staff-auth", () => ({ getStaffPortalRole }));
+vi.mock("@/features/staff/auth", () => ({ getStaffPortalRole }));
 vi.mock("@/lib/supabase", () => ({ getStaffSupabaseClient: () => ({ auth: { onAuthStateChange, signOut: vi.fn() } }) }));
 vi.mock("vue-router", () => ({ RouterLink: { props: ["to"], template: "<a><slot /></a>" }, useRoute: () => ({ hash: "" }), useRouter: () => ({ replace: vi.fn() }) }));
 vi.mock("@/lib/cms/config", () => ({ cmsPreviewEnabled: true, cmsDatabaseEnabled: false }));
@@ -36,7 +36,7 @@ vi.mock("@/components/CoordinatorSchedulerPanel.vue", () => ({
   }),
 }));
 // The real panel reports whether this Admin may manage staff accounts once its list loads.
-vi.mock("@/components/StaffAccountsPanel.vue", () => ({
+vi.mock("@/features/staff/StaffAccountsPanel.vue", () => ({
   default: defineComponent({
     emits: ["access"],
     setup(_props, { emit }) {

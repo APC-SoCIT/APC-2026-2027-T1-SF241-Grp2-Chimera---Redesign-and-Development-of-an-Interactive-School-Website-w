@@ -5,7 +5,7 @@ import { createRouter, createWebHistory, createMemoryHistory } from "vue-router"
  * Modified by: Jan Sultan | Email: jgsultan@student.apc.edu.ph
  * Modified Date: 20261119
  */
-import type { StaffAccess } from "@/lib/staff-auth";
+import type { StaffAccess } from "@/features/staff/auth";
 import AboutView from "@/views/AboutView.vue";
 import AdmissionsView from "@/views/AdmissionsView.vue";
 import AnnouncementView from "@/views/AnnouncementView.vue";
@@ -62,7 +62,7 @@ const router = createRouter({
 router.beforeEach(async (to) => {
   if (!to.meta.staffRole) return;
   try {
-    const { getStaffPortalRole } = await import("@/lib/staff-auth");
+    const { getStaffPortalRole } = await import("@/features/staff/auth");
     const access = await getStaffPortalRole();
     if (access === to.meta.staffRole) return;
     if (access === "password-change") return { name: "password-change", replace: true };
