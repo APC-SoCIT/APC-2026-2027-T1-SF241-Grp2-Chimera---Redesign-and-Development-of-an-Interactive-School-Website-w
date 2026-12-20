@@ -1,7 +1,7 @@
 import request from 'supertest';
 import { beforeEach,expect,it,vi } from 'vitest';
 import {createClient} from '@supabase/supabase-js';
-import {createSchedulerApi} from './scheduler.js';
+import {createSchedulerApi} from './gateway.js';
 
 const {getUser,rpc}=vi.hoisted(()=>({getUser:vi.fn(),rpc:vi.fn()}));
 vi.mock('@supabase/supabase-js',()=>({createClient:vi.fn(()=>({auth:{getUser},rpc}))}));
